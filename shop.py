@@ -1161,18 +1161,20 @@ class ShopApp(tk.Tk):
         self.title("Shopwright")
         self.geometry("1380x860")
         self.minsize(1100, 700)
-        saved_theme            = "dark"
-        saved_session          = "1"
-        saved_include_homebrew = "0"
+        saved_theme              = "dark"
+        saved_session            = "1"
+        saved_include_homebrew   = "0"
+        saved_staple_indicators  = "1"
         try:
             con = sqlite3.connect(DB_PATH)
             _prefs = {r[0]: r[1] for r in con.execute("SELECT key, value FROM preferences").fetchall()}
             con.close()
-            saved_theme            = _prefs.get("theme",            "dark")
-            saved_session          = _prefs.get("session",           "1")
-            saved_include_homebrew = _prefs.get("include_homebrew",  "0")
+            saved_theme              = _prefs.get("theme",                   "dark")
+            saved_session            = _prefs.get("session",                 "1")
+            saved_include_homebrew   = _prefs.get("include_homebrew",        "0")
+            saved_staple_indicators  = _prefs.get("show_staple_indicators",  "1")
         except Exception:
-            pass
+            saved_staple_indicators  = "1"
         self.theme_mode           = tk.StringVar(value=saved_theme)
         self.current_session_var  = tk.StringVar(value=saved_session)
         self.current_session_var.trace_add("write", lambda *_: self._save_prefs())
@@ -1195,8 +1197,9 @@ class ShopApp(tk.Tk):
         self.exclude_homebrew_var = tk.BooleanVar(value=(saved_include_homebrew == "0"))  # True = exclude homebrew
 
         # Table display column toggles
-        self.show_qty_col      = tk.BooleanVar(value=True)
-        self.show_est_val_col  = tk.BooleanVar(value=True)
+        self.show_qty_col           = tk.BooleanVar(value=True)
+        self.show_est_val_col       = tk.BooleanVar(value=True)
+        self.show_staple_indicators = tk.BooleanVar(value=(saved_staple_indicators == "1"))
 
         # Tab visibility toggles (optional tabs only; Shop/Stock Settings/Saves always shown)
         self.tab_vis_sell       = tk.BooleanVar(value=True)
@@ -1375,9 +1378,10 @@ class ShopApp(tk.Tk):
             con.executemany(
                 "INSERT OR REPLACE INTO preferences (key, value) VALUES (?, ?)",
                 [
-                    ("theme",            self.theme_mode.get()),
-                    ("session",          self.current_session_var.get()),
-                    ("include_homebrew", str(int(not self.exclude_homebrew_var.get()))),
+                    ("theme",                   self.theme_mode.get()),
+                    ("session",                 self.current_session_var.get()),
+                    ("include_homebrew",       str(int(not self.exclude_homebrew_var.get()))),
+                    ("show_staple_indicators",  str(int(self.show_staple_indicators.get()))),
                 ]
             )
             con.commit()
