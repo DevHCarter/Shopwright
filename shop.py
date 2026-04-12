@@ -3398,6 +3398,13 @@ class ShopApp(tk.Tk):
                        activebackground=c["hdr"], activeforeground=c["accent"],
                        font=("Georgia", 9)).pack(anchor="w", padx=pad, pady=2)
 
+        _staple_ind_var = tk.BooleanVar(value=self.show_staple_indicators.get())
+        tk.Checkbutton(body, text="Show staple indicators (X / x)",
+                       variable=_staple_ind_var,
+                       bg=c["hdr"], fg=c["fg"], selectcolor=c["sel"],
+                       activebackground=c["hdr"], activeforeground=c["accent"],
+                       font=("Georgia", 9)).pack(anchor="w", padx=pad, pady=2)
+
         # ── Section: Appearance ───────────────────────────────────────────────
         section("Appearance")
 
@@ -3476,6 +3483,9 @@ class ShopApp(tk.Tk):
             self.show_qty_col.set(_qty_var.get())
             self.show_est_val_col.set(_estval_var.get())
             self._update_display_columns()
+            self.show_staple_indicators.set(_staple_ind_var.get())
+            self._populate_table(self.current_items)
+            self._save_prefs()
 
             # Appearance / theme
             self.theme_mode.set(_theme_var.get())
