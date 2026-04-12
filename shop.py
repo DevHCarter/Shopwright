@@ -755,6 +755,11 @@ def init_db():
     except sqlite3.OperationalError:
         pass
     try:
+        con.execute("ALTER TABLE shop_items ADD COLUMN staple_type TEXT DEFAULT ''")
+        con.commit()
+    except sqlite3.OperationalError:
+        pass
+    try:
         con.execute("ALTER TABLE shops ADD COLUMN shopkeeper_name TEXT DEFAULT ''")
         con.commit()
     except sqlite3.OperationalError:
@@ -4595,8 +4600,8 @@ class ShopApp(tk.Tk):
                     (shop_id,item_id,name,rarity,item_type,source,page,
                      cost_given,quantity,locked,
                      attunement,damage,properties,mastery,weight,tags,description,table_data,
-                     sane_cost,market_price)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                     sane_cost,market_price,staple_type)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (shop_id, item.get("item_id",""), item["name"],
                      item.get("rarity",""), item.get("item_type",""),
                      item.get("source",""), item.get("page",""),
@@ -4606,7 +4611,8 @@ class ShopApp(tk.Tk):
                      item.get("properties",""), item.get("mastery",""),
                      item.get("weight",""), item.get("tags",""),
                      item.get("description",""), item.get("table_data",""),
-                     item.get("sane_cost",""), item.get("market_price","")))
+                     item.get("sane_cost",""), item.get("market_price",""),
+                     item.get("staple_type","")))
             con.commit()
             self.save_status_var.set(f"✔ Saved '{shop_name}' → {campaign} / {town}")
             self._refresh_campaign_list()
@@ -4876,8 +4882,8 @@ class ShopApp(tk.Tk):
                     (shop_id,item_id,name,rarity,item_type,source,page,
                      cost_given,quantity,locked,
                      attunement,damage,properties,mastery,weight,tags,description,table_data,
-                     sane_cost,market_price)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                     sane_cost,market_price,staple_type)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                     (shop_id, item.get("item_id", ""), item.get("name", ""),
                      item.get("rarity", ""), item.get("item_type", ""),
                      item.get("source", ""), item.get("page", ""),
@@ -4887,7 +4893,8 @@ class ShopApp(tk.Tk):
                      item.get("properties", ""), item.get("mastery", ""),
                      item.get("weight", ""), item.get("tags", ""),
                      item.get("description", ""), item.get("table_data", ""),
-                     item.get("sane_cost", ""), item.get("market_price", "")))
+                     item.get("sane_cost", ""), item.get("market_price", ""),
+                     item.get("staple_type", "")))
             con.commit()
             self._refresh_campaign_list()
             return True
@@ -4952,7 +4959,8 @@ class ShopApp(tk.Tk):
             SELECT item_id,name,rarity,item_type,source,page,
                    cost_given,quantity,locked,
                    attunement,damage,properties,mastery,weight,tags,description,
-                   COALESCE(table_data,''), COALESCE(sane_cost,''), COALESCE(market_price,'')
+                   COALESCE(table_data,''), COALESCE(sane_cost,''), COALESCE(market_price,''),
+                   COALESCE(staple_type,'')
             FROM shop_items WHERE shop_id=?""", (shop_id,)).fetchall()
         con.close()
 
@@ -4964,6 +4972,7 @@ class ShopApp(tk.Tk):
             "properties": r[11], "mastery": r[12],
             "weight": r[13], "tags": r[14], "description": r[15],
             "table_data": r[16], "sane_cost": r[17], "market_price": r[18],
+            "staple_type": r[19],
         } for r in items_raw]
 
         self.shop_name_var.set(shop_name)
