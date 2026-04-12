@@ -934,13 +934,17 @@ def generate_shop_items(
     # ── 1. Staples — always add ──────────────────────────────────────────────
     for raw in staple_pool:
         if raw["Name"] not in existing_names and tag_match(raw):
-            result.append(_raw_to_shop_item(raw, city_size, wealth))
+            item = _raw_to_shop_item(raw, city_size, wealth)
+            item["staple_type"] = "staple"
+            result.append(item)
             existing_names.add(raw["Name"])
 
     # ── 2. Semi-staples — 50 % chance ───────────────────────────────────────
     for raw in semi_staple_pool:
         if raw["Name"] not in existing_names and tag_match(raw) and random.random() < 0.5:
-            result.append(_raw_to_shop_item(raw, city_size, wealth))
+            item = _raw_to_shop_item(raw, city_size, wealth)
+            item["staple_type"] = "semi"
+            result.append(item)
             existing_names.add(raw["Name"])
 
     # ── 3. Regular items — fill *count* slots (locked items count against this) ──
