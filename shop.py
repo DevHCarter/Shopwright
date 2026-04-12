@@ -2181,6 +2181,7 @@ class ShopApp(tk.Tk):
                    or q in (i.get("item_type") or "").lower()]
 
         visible = self._sorted_items(visible)
+        show_indicators = self.show_staple_indicators.get()
 
         for row_idx, item in enumerate(visible):
             is_locked  = item.get("locked", False)
@@ -2204,9 +2205,18 @@ class ShopApp(tk.Tk):
             else:
                 mkt_disp = "—"
 
+            # Staple indicator prefix (display only — iid uses raw name)
+            staple_type = item.get("staple_type", "")
+            if show_indicators and staple_type == "staple":
+                name_disp = f"X  {item['name']}"
+            elif show_indicators and staple_type == "semi":
+                name_disp = f"x  {item['name']}"
+            else:
+                name_disp = item["name"]
+
             self.tree.insert("", "end",
                 values=(
-                    item["name"],
+                    name_disp,
                     item.get("rarity", ""),
                     cost_disp,
                     mkt_disp,
