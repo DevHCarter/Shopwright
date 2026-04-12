@@ -136,7 +136,7 @@ except Exception:
     _TITLE_FONT = "Georgia"   # fallback if registration fails
 
 # Single master CSV — all items with Shop_Pools column
-MASTER_CSV = BASE_DIR / "Items_Beta_1.csv"
+MASTER_CSV = BASE_DIR / "Items_Staples.csv"
 
 SHOP_TYPE_TO_POOL = {
     "Alchemy":               "alchemy",
@@ -843,8 +843,11 @@ def load_all_items():
 # ══════════════════════════════════════════════════════════════════════════════
 def _raw_to_shop_item(raw: dict, city_size: str = "Town", wealth: str = "Average") -> dict:
     """Convert a raw CSV row dict into the standard shop item dict used by the UI."""
-    rarity_raw = raw.get("Rarity", "")
-    mkt        = generate_market_price(rarity_raw)
+    rarity_raw   = raw.get("Rarity", "")
+    mkt          = generate_market_price(rarity_raw)
+    staple_type  = ("staple" if raw.get("Staple", "").strip()
+                    else "semi" if raw.get("Semi-Staple", "").strip()
+                    else "")
     return {
         "item_id":      raw.get("Item ID", ""),
         "name":         raw.get("Name", ""),
@@ -865,6 +868,7 @@ def _raw_to_shop_item(raw: dict, city_size: str = "Town", wealth: str = "Average
         "table_data":   raw.get("Table", ""),
         "sane_cost":    raw.get("Sane_Cost", ""),
         "market_price": str(mkt) if mkt is not None else "",
+        "staple_type":  staple_type,
     }
 
 
