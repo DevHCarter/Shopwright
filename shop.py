@@ -1174,7 +1174,7 @@ class ShopApp(tk.Tk):
             saved_include_homebrew   = _prefs.get("include_homebrew",        "0")
             saved_staple_indicators  = _prefs.get("show_staple_indicators",  "1")
         except Exception:
-            saved_staple_indicators  = "1"
+            pass
         self.theme_mode           = tk.StringVar(value=saved_theme)
         self.current_session_var  = tk.StringVar(value=saved_session)
         self.current_session_var.trace_add("write", lambda *_: self._save_prefs())
