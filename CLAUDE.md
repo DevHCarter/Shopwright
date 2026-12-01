@@ -10,7 +10,9 @@ Python/Tkinter desktop app (`shop.py`, ~5,650 lines) with an item database (`Ite
 - **Platform:** installable PWA (website that installs like an app). Desktop-first; mobile
   layout is not a priority yet. A Tauri desktop build may come later from the same code.
 - **Frontend:** React + TypeScript + Vite, plain CSS (no UI kit), `vite-plugin-pwa`.
-- **Hosting:** Cloudflare Pages, auto-deploying from GitHub on push.
+- **Hosting:** Cloudflare Workers with static assets (`web/wrangler.jsonc`, SPA routing),
+  auto-deploying from GitHub on push (Workers Builds: root `web`, build `npm run build`,
+  deploy `npx wrangler deploy`). Worker name in wrangler.jsonc must match the dashboard.
 - **Backend:** Supabase (Postgres + Auth + Row Level Security). Local-first: everything saves
   to browser storage (IndexedDB) instantly and works offline/signed-out; signed-in users sync
   to Supabase. Free-tier projects pause after 7 days of inactivity — local-first covers this.

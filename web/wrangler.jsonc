@@ -1,0 +1,13 @@
+// Cloudflare Workers config: serve the Vite build (dist/) as static assets.
+// "single-page-application" makes unknown paths (e.g. /shop/123) return index.html, so
+// the React app can handle its own routes instead of Cloudflare returning a 404.
+// Docs: https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "shopwright",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
