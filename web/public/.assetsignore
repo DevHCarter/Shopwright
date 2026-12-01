@@ -1,3 +1,0 @@
-# Files in dist/ that wrangler must never upload (see https://developers.cloudflare.com/workers/static-assets/binding/#ignoring-assets).
-# item-text.json holds copyrighted book descriptions; it only exists on local machines.
-data/item-text.json
