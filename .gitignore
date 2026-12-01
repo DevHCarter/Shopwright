@@ -1,7 +1,25 @@
-# Python cache
+# Python
 __pycache__/
 *.pyc
 *.pyo
+.venv/
 
-# Runtime data (DB, font — generated or loaded at runtime)
+# Runtime data for the desktop app (shops.db, font)
 data/
+
+# Node / web build output (see also web/.gitignore)
+node_modules/
+dist/
+
+# Secrets and local config — never commit
+.env
+.env.*
+!.env.example
+env.local
+*.local
+
+# Editor / OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
