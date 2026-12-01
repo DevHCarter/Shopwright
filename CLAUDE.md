@@ -73,8 +73,8 @@ legendary `#ff8000`/`#CE6700`, artifact `#cc1212`/`#AC0F0F`.
   by line. Tabs: Shop, Stock Settings, Sell Item, Campaigns & Saves, Item Gallery,
   Shopkeeper, Shop Info, Transaction Log, plus App Settings window. Features to keep:
   double-click lock, right-click menu (reroll item, lock, mark as sold → transaction log),
-  sort by column, draft autosave + restore prompt, JSON import/export, keyboard shortcuts
-  (Ctrl+G generate, Ctrl+R reroll), tab visibility toggles, sell buy-back % (default 80).
+  sort by column, tab visibility toggles, sell buy-back % (default 80). Desktop-only
+  features that are replaced or dropped are listed under "Web app model" below — don't port them.
 - SQLite schema (`init_db`): campaigns → towns → shops → shop_items, plus transactions,
   preferences. Mirror this in Supabase.
 
@@ -95,20 +95,76 @@ text publicly. Options: SRD 5.2 (CC-BY-4.0) text only; names/rarity/price/tags +
 reference without descriptions; or user-imported data. The generator does not depend on
 description text. Local development with the full CSV is fine.
 
+## Web app model (user decisions, Dec 2026) — replaces shop.py's file-based saving
+
+Shopwright is a website now, so the desktop save model goes away. Saved shops live in the cloud
+permanently and save themselves; the user never manages files, drafts or save slots.
+
+**Accounts and saving**
+- **Sign in to save.** Anyone can open the site and generate shops without an account, but keeping
+  a shop (and campaigns, the transaction log, settings) requires signing in. No guest saves.
+- **The working shop** (not yet saved) survives a page refresh via a silent local copy. No
+  "Welcome back" prompt — the app just reopens what you were doing.
+- **Saving a shop** is one action ("Save", requires sign-in). After that the shop is a cloud
+  document that **autosaves every change** — no Save dialog, no Ctrl+S, no "unsaved changes" chip.
+- **Campaign / town are optional folders**, not save requirements. New saves go to "Unsorted";
+  the user can file or move them any time.
+- **Generate on a shop that has items:**
+  - Shop not saved yet → popup: "Save this shop before generating a new one?"
+    [Save] / [Don't save] / [Cancel]. Signed out, [Save] prompts sign-in first.
+  - Shop already saved → no popup: it's already safe in the cloud. Generate starts a new, unsaved
+    working shop and the saved one stays in Campaigns & Saves.
+- The app keeps a hidden local cache of the user's data so it opens instantly and works offline,
+  syncing to Supabase automatically. The user never sees or manages it.
+
+**Dropped or replaced from shop.py**
+- Save dialog that requires campaign + town, draft vs. saved status, Welcome Back prompt,
+  "Save & start fresh", Ctrl+S quick-save, Generate/Clear "unlinking" the save → all replaced by
+  the model above. (Phase 3 built these; rework them.)
+- JSON import/export and Ctrl+E as a backup/sharing tool → replaced by cloud sync + share links.
+  Keep only: **"Import from desktop Shopwright"** (old JSON exports and `shops.db`, one-time
+  migration) and **"Download all my data"** (backup, since Supabase Free has no user-facing backups).
+- Per-browser preferences → settings belong to the account and sync (defaults, price mod, custom
+  shopkeeper races, column/tab visibility, theme).
+- App Settings "changes apply when you click Save" → settings apply instantly.
+- "Gallery items per page" setting → gone; the web gallery scrolls all items (virtualized list).
+- Global Session # in the top bar → **each campaign has its own current session number**.
+  Transactions link to campaign + shop records, not free-text shop names.
+- Deleting is now permanent everywhere → shops/campaigns/log entries go to a **Trash** with restore
+  instead of only an "are you sure" box.
+
+**Keyboard shortcuts** — don't hijack browser shortcuts (Ctrl+R reloads the page, Ctrl+G is
+find-next, Ctrl+S saves the web page). Default: plain **G** = generate, **R** = reroll,
+**Space** = lock selected item — only when focus is not in a text box. (User hasn't confirmed;
+ask before finalizing if it comes up.)
+
+**Supabase free-tier caveat:** projects pause after 7 days with no activity (data is kept, sync
+stops until restored in the dashboard). Fine during development; before other people rely on it,
+add a scheduled keep-alive or move to a paid plan.
+
 ## Phases
 
-- [ ] **0. Setup (user):** Node.js LTS installed; repo ready.
+- [x] **0. Setup (user):** Node.js LTS installed; repo ready.
 - [x] **1. Scaffold + data:** Vite/React/TS in `web/`; pixel theme CSS (dark first);
       `scripts/build_items.py` → JSON (fix ID bug). Milestone: `npm run dev` shows the shell.
 - [x] **2. Engine port:** all logic above to TS with a **seeded RNG**. Validate against Python
       by generating thousands of shops in both and comparing distributions (rarity mix,
       counts, quantities).
-- [ ] **3. Shop tab + local saves:** mockup layout, generate/reroll/lock/price mod/inspector/
+- [x] **3. Shop tab + local saves:** mockup layout, generate/reroll/lock/price mod/inspector/
       context menu, IndexedDB saves, draft autosave. Milestone: usable core app.
-- [ ] **4. Remaining tabs:** Saves, Gallery, Sell, Shopkeeper, Shop Info, Transaction Log,
-      App Settings; JSON import compatible with old exports; one-time `shops.db` importer.
-- [ ] **5. Go live:** PWA manifest + offline; GitHub → Cloudflare Pages. Resolve copyright first.
-- [ ] **6. Supabase:** schema + RLS + auth (consider Discord login) + sync.
+- [x] **Deploy pipeline (done early):** GitHub → Cloudflare Workers Builds, live behind
+      Cloudflare Access (private). Text-free `items.json` committed; item-text stripped from builds.
+- [ ] **4. Accounts + cloud saving:** Supabase schema (campaigns, towns, shops, transactions,
+      settings — UUIDs, `updated_at`, soft-delete for Trash) + RLS + sign-in (consider Discord).
+      Rework Phase 3 saving into the Web app model above: Save action, autosave of saved shops,
+      Generate popup, silent working-shop copy, local cache + sync, per-campaign session #.
+      Shortcuts per the section above.
+- [ ] **5. Remaining tabs:** Campaigns & Saves (folders, Unsorted, move, Trash), Gallery
+      (virtualized), Sell, Shopkeeper, Shop Info, Transaction Log (per campaign, CSV export),
+      App Settings (synced, instant). "Import from desktop Shopwright" (`shops.db` + old JSON)
+      and "Download all my data".
+- [ ] **6. Go public:** PWA manifest + offline; resolve copyright (item text); remove Cloudflare
+      Access; custom domain (user is choosing a name); Supabase keep-alive or paid plan.
 - [ ] **7. Player share links:** read-only, live.
 - [ ] **8. Polish:** light theme, README rewrite, feedback link, optional Tauri build.
 
@@ -128,6 +184,22 @@ description text. Local development with the full CSV is fine.
   exact-output checks + chi-square comparison of thousands of shops vs. the real shop.py code.
 - The generator *does* read description text once: `"sentient" in Text` → qty 1. build_items.py
   precomputes this as `item.sentient`, so items.json alone is enough to generate shops.
+
+- App state: `web/src/state/shop.ts` (ShopState, reducer, slider rebalancing = shop.py
+  `_on_slider`, exact-checked by validate_engine.py) + `useShopController.ts` (all Shop-tab
+  actions; randomness lives here, never in the reducer). `App.tsx` does startup, draft
+  autosave (IndexedDB key `draft`, 300 ms debounce), prefs (key `prefs`), shortcuts, saving.
+- Storage: `web/src/storage/db.ts` (IndexedDB via `idb`): stores kv, campaigns, towns, shops,
+  transactions — UUID ids + ISO timestamps for Phase 6 sync. Phase 3 writes saves and
+  transactions; the Phase 4 Saves / Transaction Log tabs read them.
+- Saving (Phase 3 as built — being replaced in Phase 4, see "Web app model"): Save dialog with
+  campaign/town, Ctrl+S quick-save, Generate/Clear unlink the save, unsaved-changes chip via
+  `fingerprint(state)`, Welcome Back prompt from the IndexedDB `draft` key.
+- Deployed builds have no item-text.json; the inspector says descriptions aren't included.
+- Testing in a real browser: playwright-core + the installed Edge (`channel: 'msedge'`),
+  installed in the scratchpad, not the project.
+- Git Bash quirk: vitest sometimes fails with "Cannot read properties of undefined (reading
+  'config')" / "no tests" from Bash. Run it from PowerShell instead — the code is fine.
 
 ## Approved changes from shop.py (user decision, Dec 2026)
 
