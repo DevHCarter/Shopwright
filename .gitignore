@@ -4,8 +4,9 @@ __pycache__/
 *.pyo
 .venv/
 
-# Runtime data for the desktop app (shops.db, font)
-data/
+# Runtime data for the desktop app (shops.db, font). Anchored with a leading slash so it
+# doesn't also hide source folders named data/ (e.g. web/src/data/).
+/data/
 
 # Node / web build output (see also web/.gitignore)
 node_modules/

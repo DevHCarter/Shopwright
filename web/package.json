@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "validate": "python ../scripts/validate_engine.py"
+    "validate": "python ../scripts/validate_engine.py",
+    "data:check": "python ../scripts/build_items.py --check"
   },
   "dependencies": {
     "react": "^19.3.1",

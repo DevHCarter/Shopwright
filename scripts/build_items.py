@@ -1,15 +1,17 @@
 """Convert Items.csv into JSON files for the Shopwright web app.
 
 Usage (from the repo root):
-    python scripts/build_items.py
+    python scripts/build_items.py           # regenerate both files
+    python scripts/build_items.py --check   # fail if the committed items.json is stale
 
 Writes:
     web/public/data/items.json      — every field the generator/UI needs, no description text
-                                      (plus a precomputed `sentient` flag derived from it)
-    web/public/data/item-text.json  — { id: {"text": ..., "table": ...} } for items that have them
+                                      (plus a precomputed `sentient` flag derived from it).
+                                      COMMITTED to git: the Cloudflare build serves it as-is.
+    web/public/data/item-text.json  — { id: {"text": ..., "table": ...} } for items that have them.
+                                      Gitignored and excluded from deploys (copyrighted text).
 
-The text is split out because it contains copyrighted book descriptions (see CLAUDE.md,
-"Copyright"). For a public deploy we can ship items.json alone.
+After editing Items.csv, rerun this script and commit the new items.json.
 
 Fixes vs. shop.py:
     - shop.py read raw["Item ID"]; the CSV column is "ID". We read "ID".
@@ -103,11 +105,24 @@ def main() -> int:
                     entry["table"] = table  # raw pipe format; parsed in the app (parse_pipe_table port)
                 texts[item["id"]] = entry
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     items_path = OUT_DIR / "items.json"
     text_path = OUT_DIR / "item-text.json"
     # Compact separators: these files are downloaded by the browser, so smaller is better.
-    items_path.write_text(json.dumps(items, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    items_json = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+
+    if "--check" in sys.argv:
+        # items.json is committed (the deploy uses it), so make sure it matches Items.csv.
+        current = items_path.read_text(encoding="utf-8") if items_path.exists() else None
+        if current != items_json:
+            print("[ERROR] web/public/data/items.json is out of date with Items.csv. "
+                  "Run `npm run data` (in web/) and commit the result.", file=sys.stderr)
+            return 1
+        print("[OK] items.json matches Items.csv")
+        return 0
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # newline="\n" keeps the file byte-identical on every OS (it's committed to git)
+    items_path.write_text(items_json, encoding="utf-8", newline="\n")
     text_path.write_text(json.dumps(texts, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
     for w in warnings:
