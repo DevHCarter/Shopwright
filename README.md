@@ -41,13 +41,13 @@ Folder Name
 
 I have some optimistic plans for this project, and I am 100% open to suggestions for future features, or if anyone wants to make their own plugin, please do!
 
-As of now, here are the goals as of now:
+As of now, here are the goals:
 
 - [ ] Shop Info Tab Update
 - [ ] Spell Scroll/Enspelled Item Randomizer
 - [ ] 1.0 Release
 - [ ] Player-viewable shop interface
-- [ ] Loot Generator (Dragon Horde too)
+- [ ] Loot Generator
 
 ---
 
@@ -140,6 +140,13 @@ Size Mod Table
 | Rare | 0 | 0 | 0 – 3 | 0 – 5 |
 | Very Rare | 0 | 0 | 0 – 1 | 0 – 1 |
 | Legendary | 0 | 0 | 0 | 0 |
+
+---
+### Staples & Semi-Staples
+
+In addition to all shops having a roll for the items that appear in the shop, there are staples that all of a certain shop type should always have, and some that are quite common and any shop *should* have. These items are denoted as Staples and Semi-Staples. Staples for a certain shop pool will always appear in a shop (for ex: A fletcher will always have a longbow); Semi-Staples are similar in functionality, but have a 50% chance of being generated in the shop rather than 100%. 
+
+General Stores work differently than normal shops in that ~90% of their pool are staples and semi-staples, meaning you will always get a predictable output for general stores while retaining the rolling functionality.
 
 ---
 
