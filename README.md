@@ -28,7 +28,7 @@ Installation is very straight foward, but for those who arent familiar, here is 
 ```
 Folder Name
 ├── assets
-|    └── shopwright_24px.png       # Logo
+|    └── shopwright_24px.png       # Just a .png you see above :p
 ├── data      
 |    └── shops.db                  # Where your shop preferences and saves are stored
 |    └── Jacquard24-Regular.ttf    # A custom font     
@@ -82,37 +82,44 @@ Controls how many items appear and quantity of each:
 
 ---
 
-### Items
+## Items
 
-- ### Tags
+- ### Tags:
+
     All shops can be customized to include, or exclude certain items based on its tags. All tags are listed below
 
-    ##### **Race/Culture:** 
-    ###### Drow, Draconic, Dwarven, Elven, Fey, Fiendish, Giant
+  - **Race/Culture:**
     
-    ##### **Element/Damage Type:** 
-    ###### Acid, Fire, Force, Ice/Cold, Lightning, Necrotic, Poison, Psychic, Radiant, Thunder, Slashing, Piercing, Bludgeoning 
+    *Drow, Draconic, Dwarven, Elven, Fey, Fiendish, Giant*
     
-    ##### **Type(Taken from 5e.tools):** 
-    ###### Adventuring Gear, Ammunition, Artisans, Tools, Amulet/Necklace, Belt, Book/Tome, Boots/Footwear, Card/Deck, Cloak, Dust/Powder, Figurine, Food/Drink, Gloves/Bracers, Headwear, Instrument, Potion, Ring, Rod, Scroll, Staff, Tattoo, Tools, Wand, Other, Trade Good, Spellcasting Focus, Wonderous
+  - **Element/Damage Type:**
     
-    ##### **Weapon & Armor:** 
-    ###### Armor, Finesse, Generic Variant, Heavy Armor, Heavy Weapon, Light Armor, Light Weapon, Medium Armor, Melee, Ranged Weapon, Shield, Thrown, Two-Handed, Versatile, Weapon
+    *Acid, Fire, Force, Ice/Cold, Lightning, Necrotic, Poison, Psychic, Radiant, Thunder, Slashing, Piercing, Bludgeoning*
     
-    ##### **Rarity:** 
-    ###### Artifact, Common, Legendary, Mundane, Rare, Uncommon, Very Rare
+  - **Type:**
+    
+    *Adventuring Gear, Ammunition, Artisans, Tools, Amulet/Necklace, Belt, Book/Tome, Boots/Footwear, Card/Deck, Cloak, Dust/Powder, Figurine, Food/Drink, Gloves/Bracers, Headwear, Instrument, Potion, Ring, Rod, Scroll, Staff, Tattoo, Tools, Wand, Other, Trade Good, Spellcasting Focus, Wonderous*
+    
+  - **Weapon & Armor:**
+    
+    *Armor, Finesse, Generic Variant, Heavy Armor, Heavy Weapon, Light Armor, Light Weapon, Medium Armor, Melee, Ranged Weapon, Shield, Thrown, Two-Handed, Versatile, Weapon*
+    
+  - **Rarity:**
+    
+    *Artifact, Common, Legendary, Mundane, Rare, Uncommon, Very Rare*
 
-- ### Item Categories
+- ### Item Categories:
+    - **Staples:**
 
-    ##### Staples:
+      Staples are items that will *always* appear in a particular shop. These items are typically mundane or common and are hand-picked and only consist of a few items per shop type. These items do not count against the total number of items in the pool. 
     
-    ###### Staples are items that will *always* appear in a particular shop. These items are typically mundane or common and are hand-picked and only consist of a few items per shop type. These items do not count against the total number of items in the pool. 
+    - **Semi-Staples:**
+      
+      Semi-Staples are similar to Staples, but have a *50%* chance to be included in the shop pool. These items do not count against the total number of items in the pool. 
     
-    ##### Semi-Staples:
-    ###### Semi-Staples are similar to Staples, but have a *50%* chance to be included in the shop pool. These items do not count against the total number of items in the pool. 
-    
-    ##### Primary Items:
-    ###### Primary items are what make up the majority of the items in the .csv file; basically all magical items that exist.
+    - **Primary Items:**
+  
+      Primary items are what make up the majority of the items in the .csv file; basically all magical items that exist.
 
 
 ---

@@ -136,7 +136,7 @@ except Exception:
     _TITLE_FONT = "Georgia"   # fallback if registration fails
 
 # Single master CSV — all items with Shop_Pools column
-MASTER_CSV = BASE_DIR / "Items_Staples.csv"
+MASTER_CSV = BASE_DIR / "Items.csv"
 
 SHOP_TYPE_TO_POOL = {
     "Alchemy":               "alchemy",
@@ -2213,9 +2213,9 @@ class ShopApp(tk.Tk):
             # Staple indicator prefix (display only — iid uses raw name)
             staple_type = item.get("staple_type", "")
             if show_indicators and staple_type == "staple":
-                name_disp = f"X  {item['name']}"
+                name_disp = f"✦  {item['name']}"
             elif show_indicators and staple_type == "semi":
-                name_disp = f"x  {item['name']}"
+                name_disp = f"✧  {item['name']}"
             else:
                 name_disp = item["name"]
 
@@ -3404,7 +3404,7 @@ class ShopApp(tk.Tk):
                        font=("Georgia", 9)).pack(anchor="w", padx=pad, pady=2)
 
         _staple_ind_var = tk.BooleanVar(value=self.show_staple_indicators.get())
-        tk.Checkbutton(body, text="Show staple indicators (X / x)",
+        tk.Checkbutton(body, text="Show staple indicators (✦ / ✧)",
                        variable=_staple_ind_var,
                        bg=c["hdr"], fg=c["fg"], selectcolor=c["sel"],
                        activebackground=c["hdr"], activeforeground=c["accent"],
