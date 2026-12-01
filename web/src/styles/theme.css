@@ -1,0 +1,276 @@
+/* Shopwright pixel theme.
+ * Colors come straight from shop.py's Tk themes (see CLAUDE.md "Visual style").
+ * Rules: no rounded corners, no gradients, bevels are hard-edged inset box-shadows.
+ * Font sizes use `pt` so they match the Tkinter sizes 1:1 (Georgia 9 = 9pt here).
+ */
+
+:root,
+:root[data-theme='dark'] {
+  --bg: #1a1a2e;
+  --fg: #e0d8c0;
+  --fg-muted: #b8b09a;
+  --accent: #c9a84c;
+  --sel: #2d2d4e;
+  --hdr: #0f0f1e;
+  --btn-fg: #0f0f1e;          /* button text = hdr */
+  --btn-active: #e6c06a;
+  --row-odd: #1e1e30;
+  --row-even: #171725;
+  --row-hover: #26263f;
+  --row-locked-odd: #1e1e10;
+  --row-locked-even: #17170d;
+  --row-selected: #2e2a14;
+  --panel: #1e1e30;
+  --danger: #8b0000;
+  --danger-active: #b22222;
+
+  /* Bevel edge colors (light top-left, dark bottom-right) */
+  --bevel-hi: #3d3d66;
+  --bevel-lo: #0f0f1e;
+  --btn-bevel-hi: #f0d58a;
+  --btn-bevel-lo: #8a6d24;
+  --danger-bevel-hi: #c43c3c;
+  --danger-bevel-lo: #4a0000;
+
+  /* Status / tag chips */
+  --ok-fg: #9fd68a;
+  --ok-bg: #142414;
+  --ok-border: #2f5a2a;
+  --bad-fg: #e69a9a;
+  --bad-bg: #3a1414;
+  --bad-border: #5a2222;
+
+  --r-mundane: #999999;
+  --r-common: #c8c8c8;
+  --r-uncommon: #1eff00;
+  --r-rare: #0070dd;
+  --r-very-rare: #a335ee;
+  --r-legendary: #ff8000;
+  --r-artifact: #cc1212;
+}
+
+/* Light theme — defined now, wired up in Phase 8. */
+:root[data-theme='light'] {
+  --bg: #e6e1d9;
+  --fg: #2a1810;
+  --fg-muted: #6b5a4a;
+  --accent: #c6974c;
+  --sel: #d4bca7;
+  --hdr: #d4bca7;
+  --btn-fg: #000000;
+  --btn-active: #a87b38;
+  --row-odd: #f8e6e0;
+  --row-even: #edd8d2;
+  --row-hover: #e8cfc7;
+  --row-locked-odd: #e8e8d8;
+  --row-locked-even: #ddddd0;
+  --row-selected: #d4bca7;
+  --panel: #f8e6e0;
+  --danger: #8b0000;
+  --danger-active: #b22222;
+
+  --bevel-hi: #fff8f0;
+  --bevel-lo: #a8917c;
+  --btn-bevel-hi: #e8c88a;
+  --btn-bevel-lo: #8a6230;
+  --danger-bevel-hi: #c43c3c;
+  --danger-bevel-lo: #4a0000;
+
+  --ok-fg: #2f6a22;
+  --ok-bg: #dcefd4;
+  --ok-border: #8fbf80;
+  --bad-fg: #8b1a1a;
+  --bad-bg: #f3d6d6;
+  --bad-border: #c98a8a;
+
+  --r-mundane: #a0a0a0;
+  --r-common: #515151;
+  --r-uncommon: #17bb00;
+  --r-rare: #005ebb;
+  --r-very-rare: #6d0fac;
+  --r-legendary: #ce6700;
+  --r-artifact: #ac0f0f;
+}
+
+:root {
+  --font-title: 'Jacquard 24', Georgia, serif;
+  --font-ui: Georgia, serif;
+  --font-mono: Consolas, 'Courier New', monospace;
+  --bevel: 3px;
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0 !important; /* house rule: no rounded corners anywhere */
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 10pt;
+}
+
+/* ── Pixel bevels ───────────────────────────────────────────────────────── */
+.px {
+  box-shadow:
+    inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0 var(--bevel-lo),
+    inset var(--bevel) var(--bevel) 0 var(--bevel-hi);
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+.btn {
+  font-family: var(--font-ui);
+  font-weight: bold;
+  font-size: 10pt;
+  border: 0;
+  padding: 8px 14px;
+  cursor: pointer;
+  background: var(--accent);
+  color: var(--btn-fg);
+  box-shadow:
+    inset -3px -3px 0 var(--btn-bevel-lo),
+    inset 3px 3px 0 var(--btn-bevel-hi),
+    3px 3px 0 var(--hdr);
+}
+.btn:hover {
+  background: var(--btn-active);
+}
+/* Pressed: flip the bevel and nudge down-right, like a physical key */
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset 3px 3px 0 var(--btn-bevel-lo),
+    inset -3px -3px 0 var(--btn-bevel-hi),
+    1px 1px 0 var(--hdr);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+.btn--secondary {
+  background: var(--sel);
+  color: var(--fg);
+  box-shadow:
+    inset -3px -3px 0 var(--bevel-lo),
+    inset 3px 3px 0 var(--bevel-hi),
+    3px 3px 0 var(--hdr);
+}
+.btn--secondary:hover {
+  background: var(--row-hover);
+}
+
+.btn--danger {
+  background: var(--danger);
+  color: var(--fg);
+  box-shadow:
+    inset -3px -3px 0 var(--danger-bevel-lo),
+    inset 3px 3px 0 var(--danger-bevel-hi),
+    3px 3px 0 var(--hdr);
+}
+.btn--danger:hover {
+  background: var(--danger-active);
+}
+
+.btn--sm {
+  font-size: 9pt;
+  padding: 6px 10px;
+}
+
+/* Toggle buttons (segmented choices like City Size) */
+.seg {
+  display: grid;
+  gap: 6px;
+}
+.seg button {
+  font-family: var(--font-ui);
+  font-size: 9pt;
+  padding: 6px;
+  border: 2px solid var(--sel);
+  background: var(--sel);
+  color: var(--fg);
+  cursor: pointer;
+}
+.seg button:hover {
+  border-color: var(--accent);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--btn-fg);
+  font-weight: bold;
+}
+
+/* ── Form fields ────────────────────────────────────────────────────────── */
+.field {
+  font-family: var(--font-ui);
+  font-size: 10pt;
+  background: var(--sel);
+  color: var(--fg);
+  border: 0;
+  padding: 8px 10px;
+  box-shadow:
+    inset 3px 3px 0 var(--bevel-lo),
+    inset -3px -3px 0 var(--bevel-hi);
+}
+.field:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── Rarity text colors ─────────────────────────────────────────────────── */
+.r-mundane { color: var(--r-mundane); }
+.r-common { color: var(--r-common); }
+.r-uncommon { color: var(--r-uncommon); }
+.r-rare { color: var(--r-rare); }
+.r-very-rare { color: var(--r-very-rare); }
+.r-legendary { color: var(--r-legendary); }
+.r-artifact { color: var(--r-artifact); }
+
+/* ── Chips ──────────────────────────────────────────────────────────────── */
+.chip {
+  display: inline-block;
+  font-size: 8pt;
+  padding: 2px 7px;
+  border: 2px solid var(--bevel-hi);
+  background: var(--sel);
+  color: var(--fg);
+}
+.chip--include {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-fg);
+}
+.chip--exclude {
+  background: var(--bad-bg);
+  border-color: var(--bad-border);
+  color: var(--bad-fg);
+}
+
+/* Pixel icons: keep edges crisp */
+svg.icon {
+  shape-rendering: crispEdges;
+  flex-shrink: 0;
+}

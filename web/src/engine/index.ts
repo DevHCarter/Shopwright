@@ -1,0 +1,10 @@
+// Shopwright generation engine — pure TypeScript, no React/DOM. Ported from shop.py.
+export * from './constants.ts'
+export * from './currency.ts'
+export * from './generate.ts'
+export * from './names.ts'
+export * from './pipeTable.ts'
+export * from './quantity.ts'
+export * from './rng.ts'
+export * from './tables.ts'
+export * from './types.ts'
