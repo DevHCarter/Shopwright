@@ -56,7 +56,7 @@ function serviceWorker(): Plugin {
         walk(outDir)
         // Precache everything except the service worker itself and the big sql.js wasm (only
         // used by "Import from desktop Shopwright"; cached the first time it's used instead).
-        const precache = files.filter((f) => f !== 'sw.js' && !f.endsWith('.wasm') && f !== 'icon.png').sort()
+        const precache = files.filter((f) => f !== 'sw.js' && !f.endsWith('.wasm')).sort()
         const hash = createHash('sha256')
         for (const f of precache) hash.update(f).update(readFileSync(join(outDir, f)))
         const version = hash.digest('hex').slice(0, 12)
@@ -71,7 +71,16 @@ function serviceWorker(): Plugin {
   }
 }
 
+const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as { version: string }
+// Cloudflare Workers Builds sets the commit being built; local builds say "local".
+const commit = process.env.WORKERS_CI_COMMIT_SHA?.slice(0, 7) ?? 'local'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), stripItemData(), serviceWorker()],
+  // Shown in App Settings → About (handy in bug reports).
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_COMMIT__: JSON.stringify(commit),
+  },
 })

@@ -23,6 +23,9 @@ function toParagraphs(text: string): string[] {
     .filter(Boolean)
 }
 
+/** Weight to display: some item lists hold just "lb." with no number — show nothing then. */
+export const showWeight = (w: string) => (/\d/.test(w) ? w : '')
+
 export type TextState = { status: 'loading' } | { status: 'ok'; entry: ItemText | undefined } | { status: 'unavailable' }
 
 export function useItemText(itemId: string | undefined): TextState {
@@ -59,7 +62,7 @@ export function Inspector({ item, priceMod, onSetQuantity, onToggleLock, onRerol
   const stats: [string, string][] = (
     [
       ['Attunement', item.attunement || 'None'],
-      ['Weight', item.weight],
+      ['Weight', showWeight(item.weight)],
       ['Damage', item.damage],
       ['Properties', item.properties],
       ['Mastery', item.mastery.replace(/^Mastery:\s*/, '')],

@@ -12,6 +12,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Jacquard+24&display=swap" rel="stylesheet" />
     <title>Shopwright</title>
+    <script>
+      // Apply the saved theme before the page draws (no dark flash for light-mode users).
+      try {
+        var t = localStorage.getItem('shopwright:theme')
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
+        if (t === 'light') {
+          document.documentElement.dataset.theme = 'light'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#d8c49c')
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

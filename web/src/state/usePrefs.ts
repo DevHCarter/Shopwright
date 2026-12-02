@@ -8,6 +8,14 @@ import { getRecord, kvGet, kvSet, laterThan, nowIso, putLocal } from '../storage
 import { DEFAULT_PREFS, sanitizePrefs, type Prefs } from './prefs.ts'
 
 const PREFS_KEY = 'prefs'
+/** localStorage copy of the theme preference, read by the inline script in index.html. */
+const THEME_KEY = 'shopwright:theme'
+
+function applyTheme(theme: 'dark' | 'light') {
+  document.documentElement.dataset.theme = theme
+  // Browser/OS chrome colour (title bar of the installed app, mobile address bar)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#d8c49c' : '#0f0f1e')
+}
 
 /** Read the browser's copy directly (startup needs the defaults before React state settles). */
 export async function readLocalPrefs(): Promise<Prefs> {
@@ -28,8 +36,23 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
 
   useEffect(() => {
     if (loaded.current) void kvSet(PREFS_KEY, prefs).catch(() => {})
-    document.documentElement.dataset.theme = prefs.theme
   }, [prefs])
+
+  // Theme: apply it, follow the device setting for 'system', and remember it for the next
+  // page load (index.html reads that before the app starts, so there's no dark flash).
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_KEY, prefs.theme)
+    } catch {
+      /* storage blocked: fine, just a flash on load */
+    }
+    const media = window.matchMedia?.('(prefers-color-scheme: light)')
+    const apply = () => applyTheme(prefs.theme === 'system' ? (media?.matches ? 'light' : 'dark') : prefs.theme)
+    apply()
+    if (prefs.theme !== 'system' || !media) return
+    media.addEventListener('change', apply)
+    return () => media.removeEventListener('change', apply)
+  }, [prefs.theme])
 
   // Apply the account's settings when they arrive or change on another device.
   useEffect(() => {

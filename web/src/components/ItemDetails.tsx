@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { rarityClass, type Item } from '../engine/index.ts'
-import { Description, titleCase, useItemText } from './Inspector.tsx'
+import { Description, showWeight, titleCase, useItemText } from './Inspector.tsx'
 
 export function ItemDetails({ item, children, title = 'Item Details' }: { item: Item | null; children?: ReactNode; title?: string }) {
   const text = useItemText(item?.id)
@@ -19,7 +19,7 @@ export function ItemDetails({ item, children, title = 'Item Details' }: { item: 
     [
       ['Price', item.value || '—'],
       ['Attunement', item.attunement || 'None'],
-      ['Weight', item.weight],
+      ['Weight', showWeight(item.weight)],
       ['Damage', item.damage],
       ['Properties', item.properties],
       ['Mastery', item.mastery.replace(/^Mastery:\s*/, '')],

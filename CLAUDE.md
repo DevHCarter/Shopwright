@@ -9,7 +9,8 @@ Python/Tkinter desktop app (`shop.py`, ~5,650 lines) with an item database (`Ite
 
 - **Platform:** installable PWA (website that installs like an app). Desktop-first; mobile
   layout is not a priority yet. A Tauri desktop build may come later from the same code.
-- **Frontend:** React + TypeScript + Vite, plain CSS (no UI kit), `vite-plugin-pwa`.
+- **Frontend:** React + TypeScript + Vite, plain CSS (no UI kit), `vite-plugin-pwa`
+  (replaced by a hand-written service worker in Phase 6; its workbox deps 404 on npm).
 - **Hosting:** Cloudflare Workers with static assets (`web/wrangler.jsonc`, SPA routing),
   auto-deploying from GitHub on push (Workers Builds: root `web`, build `npm run build`,
   deploy `npx wrangler deploy`). Worker name in wrangler.jsonc must match the dashboard.
@@ -38,7 +39,9 @@ hdr `#0f0f1e`, button text = hdr, button active `#e6c06a`, rows odd `#1e1e30` / 
 `#171725`, locked rows `#1e1e10` / `#17170d`, selected row `#2e2a14`,
 danger `#8b0000` (active `#b22222`).
 
-**Light theme:** bg `#E6E1D9`, fg `#2A1810`, accent `#C6974C`, sel/hdr `#D4BCA7`,
+**Light theme (Phase 8 redesign, user-requested — "parchment and ink"):** the live values are
+in `web/src/styles/theme.css` (all text ≥ 4.5:1 contrast; gold is a fill only, gold *text* uses
+`--accent-ink`). The original shop.py light values, for reference: bg `#E6E1D9`, fg `#2A1810`, accent `#C6974C`, sel/hdr `#D4BCA7`,
 button text `#000000`, rows `#F8E6E0` / `#EDD8D2`, locked `#E8E8D8` / `#DDDDD0`,
 selected `#D4BCA7`, button active `#A87B38`.
 
@@ -174,8 +177,15 @@ add a scheduled keep-alive or move to a paid plan.
       their browser only), daily Supabase keep-alive cron. Items.csv / items.json untracked
       (history not rewritten, user decision). Remaining user steps: custom domain
       shop-wright.app, remove Cloudflare Access, Supabase Auth URLs for the new domain.*
-- [ ] **7. Player share links:** read-only, live.
-- [ ] **8. Polish:** light theme, README rewrite, feedback link, optional Tauri build.
+- [ ] **7. Player share links:** read-only, live. *Deferred (user decision, Dec 2026): no
+      player-facing features for now — DM-facing only. The disabled "Share with players"
+      button was removed. Design notes if revisited: mockup Player board (phone-width list,
+      filter chips, Ask to buy); avoid serving imported (copyrighted) descriptions.*
+- [x] **8. Polish:** light theme, README rewrite, feedback link, optional Tauri build.
+      *Built Dec 2026: light theme redesigned + "Match device" option (no flash on load),
+      README rewritten for the web app, App Settings → About (version, build commit, Send
+      feedback → GitHub issue templates in `.github/ISSUE_TEMPLATE/`). Tauri skipped for now
+      (optional; the installable PWA covers desktop).*
 
 ## Working notes
 
@@ -239,7 +249,12 @@ add a scheduled keep-alive or move to a paid plan.
 - Dev-only fake cloud: in `npm run dev`, localStorage `shopwright:fakeCloud` = `1` swaps
   Supabase for an in-browser fake with instant sign-in (`window.__fakeRemote.offline` to
   simulate offline). Browser tests use it; production builds never enable it.
-- Deployed builds have no item-text.json; the inspector says descriptions aren't included.
+- Theme: prefs.theme `dark|light|system`; `usePrefs` applies it (`html[data-theme]`, meta
+  theme-color) and mirrors it to localStorage `shopwright:theme`, which an inline script in
+  index.html applies before the app loads. Colour tokens only in theme.css: `--accent` = gold
+  fill, `--accent-ink` = gold as text/outline, `--btn-shadow`, `--danger-fg`, `--backdrop`.
+- Build constants `__APP_VERSION__` (package.json) and `__APP_COMMIT__` (Cloudflare's
+  `WORKERS_CI_COMMIT_SHA`, else "local") via vite `define`; declared in `src/globals.d.ts`.
 - Testing in a real browser: playwright-core + the installed Edge (`channel: 'msedge'`),
   installed in the scratchpad, not the project.
 - Git Bash quirk: vitest sometimes fails with "Cannot read properties of undefined (reading

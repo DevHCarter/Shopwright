@@ -12,6 +12,9 @@ import type { CatalogInfo } from '../data/items.ts'
 import { ItemListSettings } from './ItemListImport.tsx'
 import { Modal } from './Modal.tsx'
 
+const SOURCE_URL = 'https://github.com/DevHCarter/Shopwright'
+const FEEDBACK_URL = `${SOURCE_URL}/issues/new/choose`
+
 interface SettingsDialogProps {
   open: boolean
   onClose: () => void
@@ -182,10 +185,19 @@ export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSig
 
         <section>
           <h3 className="settings__h">Appearance</h3>
-          <label className="checkbox">
-            <input type="checkbox" checked={prefs.theme === 'light'} onChange={(e) => onChange({ theme: e.target.checked ? 'light' : 'dark' })} />
-            Light mode
-          </label>
+          <div className="seg seg--3" role="group" aria-label="Theme">
+            {(
+              [
+                ['dark', 'Dark'],
+                ['light', 'Light'],
+                ['system', 'Match device'],
+              ] as const
+            ).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={prefs.theme === value} onClick={() => onChange({ theme: value })}>
+                {label}
+              </button>
+            ))}
+          </div>
         </section>
 
         <section>
@@ -203,6 +215,22 @@ export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSig
               {t}
             </label>
           ))}
+        </section>
+
+        <section>
+          <h3 className="settings__h">About</h3>
+          <p className="small">
+            Shopwright {__APP_VERSION__} <span className="muted">(build {__APP_COMMIT__})</span> · a D&amp;D 5e shop generator by DevHCarter.
+          </p>
+          <div className="row-gap">
+            <a className="btn btn--secondary btn--sm" href={FEEDBACK_URL} target="_blank" rel="noreferrer">
+              ✉ Send feedback
+            </a>
+            <a className="btn btn--secondary btn--sm" href={SOURCE_URL} target="_blank" rel="noreferrer">
+              Source code
+            </a>
+          </div>
+          <p className="muted small">Report a bug or suggest a feature on GitHub (needs a free GitHub account).</p>
         </section>
 
         <section>

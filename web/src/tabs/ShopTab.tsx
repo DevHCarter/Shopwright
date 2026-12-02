@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { AddItemDialog } from '../components/AddItemDialog.tsx'
 import { ContextMenu } from '../components/ContextMenu.tsx'
 import { ConfirmDialog, MarkSoldDialog } from '../components/Dialogs.tsx'
-import { Icon } from '../components/Icon.tsx'
 import { Inspector } from '../components/Inspector.tsx'
 import { ItemListWelcome } from '../components/ItemListImport.tsx'
 import { ItemTable } from '../components/ItemTable.tsx'
@@ -98,9 +97,6 @@ export function ShopTab({ ctl, db, noItemList, prefs, onGenerate, onSave, soldLo
               💾 Save
             </button>
           )}
-          <button className="btn btn--secondary" disabled title="Player share links arrive in Phase 7">
-            <Icon name="share" size={14} /> Share with players
-          </button>
         </div>
 
         <div className="table-tools">

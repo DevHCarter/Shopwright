@@ -20,7 +20,7 @@ export interface Prefs {
   defaultShopType: ShopType
   defaultCitySize: CitySize
   defaultWealth: Wealth
-  /** Percent, 50–125 (the Price Adjust range). */
+  /** Percent, 50â€“125 (the Price Adjust range). */
   defaultPriceMod: number
   defaultExcludeHomebrew: boolean
   // Behaviour
@@ -35,7 +35,8 @@ export interface Prefs {
   showQuantityColumn: boolean
   showMarketColumn: boolean
   // Appearance
-  theme: 'dark' | 'light'
+  /** 'system' follows the device's light/dark setting. */
+  theme: 'dark' | 'light' | 'system'
   hiddenTabs: HideableTab[]
 }
 
@@ -77,7 +78,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     showStapleIndicators: bool(r.showStapleIndicators, d.showStapleIndicators),
     showQuantityColumn: bool(r.showQuantityColumn, d.showQuantityColumn),
     showMarketColumn: bool(r.showMarketColumn, d.showMarketColumn),
-    theme: oneOf(r.theme, ['dark', 'light'] as const, d.theme),
+    theme: oneOf(r.theme, ['dark', 'light', 'system'] as const, d.theme),
     hiddenTabs: Array.isArray(r.hiddenTabs) ? r.hiddenTabs.filter((t): t is HideableTab => HIDEABLE_TABS.includes(t as HideableTab)) : [],
   }
 }
