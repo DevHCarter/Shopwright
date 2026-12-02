@@ -149,7 +149,12 @@ export function StockSettings({ ctl }: { ctl: ShopController }) {
         Exclude homebrew
       </label>
 
-      <TagEditor open={tagsOpen} onClose={() => setTagsOpen(false)} ctl={ctl} />
+      <TagEditor
+        open={tagsOpen}
+        onClose={() => setTagsOpen(false)}
+        value={ctl.state.settings}
+        onChange={(v) => ctl.dispatch({ type: 'setTags', tagFilters: v.tagFilters, tagExcludes: v.tagExcludes })}
+      />
     </aside>
   )
 }

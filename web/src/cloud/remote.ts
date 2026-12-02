@@ -5,7 +5,7 @@
 // contents (settings, items, …) in one JSON column, `data`.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { TableName, TableRecords } from '../storage/db.ts'
+import { TRANSACTION_ACTIONS, type TableName, type TableRecords } from '../storage/db.ts'
 
 export type Row = Record<string, unknown> & { id: string; synced_at?: string }
 
@@ -21,17 +21,19 @@ export class SchemaMissingError extends Error {}
 
 // ── Record ↔ row ────────────────────────────────────────────────────────────
 
-const base = (r: { id: string; createdAt: string; updatedAt: string; deletedAt: string | null }) => ({
+const base = (r: { id: string; createdAt: string; updatedAt: string; deletedAt: string | null; purgedAt?: string | null }) => ({
   id: r.id,
   created_at: r.createdAt,
   updated_at: r.updatedAt,
   deleted_at: r.deletedAt,
+  purged_at: r.purgedAt ?? null,
 })
 const baseBack = (row: Row) => ({
   id: row.id,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
   deletedAt: row.deleted_at ? iso(row.deleted_at) : null,
+  purgedAt: row.purged_at ? iso(row.purged_at) : null,
 })
 /** Postgres returns "2026-12-01T10:00:00+00:00"; the app compares ISO strings, so normalise. */
 const iso = (v: unknown) => new Date(String(v)).toISOString()
@@ -114,7 +116,7 @@ export function fromRow<T extends TableName>(table: T, row: Row): TableRecords[T
           quantity: Number(row.quantity ?? 1),
           price: str(row.price),
           sessionNumber: row.session_number == null ? null : Number(row.session_number),
-          action: row.action === 'bought' ? 'bought' : 'sold',
+          action: (TRANSACTION_ACTIONS as string[]).includes(String(row.action)) ? row.action : 'other',
         }
       case 'settings':
         return { ...b, data: (row.data ?? {}) as Record<string, unknown> }

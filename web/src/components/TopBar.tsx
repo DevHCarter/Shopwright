@@ -25,6 +25,7 @@ interface TopBarProps {
   onSessionChange: (n: number) => void
 
   onAccount: () => void
+  onSettings: () => void
 }
 
 const NEW_CAMPAIGN = '__new__'
@@ -123,7 +124,7 @@ export function TopBar(p: TopBarProps) {
       >
         {p.signedIn ? (p.email[0] ?? '?').toUpperCase() : '?'}
       </button>
-      <button className="topbar__icon-btn" aria-label="App settings (coming in Phase 5)" title="App Settings arrive in Phase 5" disabled>
+      <button className="topbar__icon-btn" aria-label="App settings" title="App Settings" onClick={p.onSettings}>
         <Icon name="gear" size={22} />
       </button>
     </header>

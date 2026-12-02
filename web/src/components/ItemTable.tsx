@@ -13,6 +13,9 @@ interface ItemTableProps {
   onContextMenu: (name: string, x: number, y: number) => void
   priceMod: number
   showStapleIndicators: boolean
+  /** App Settings → Table Display */
+  showQuantity: boolean
+  showMarket: boolean
   emptyMessage: string
 }
 
@@ -30,6 +33,7 @@ const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
 
 export function ItemTable(p: ItemTableProps) {
   const wrapRef = useRef<HTMLDivElement>(null)
+  const columns = COLUMNS.filter((c) => (c.key !== 'quantity' || p.showQuantity) && (c.key !== 'market' || p.showMarket))
 
   // Keep the selected row visible (e.g. after arrow keys or a reroll)
   useEffect(() => {
@@ -64,7 +68,7 @@ export function ItemTable(p: ItemTableProps) {
       <table className="item-table">
         <thead>
           <tr>
-            {COLUMNS.map((c) => (
+            {columns.map((c) => (
               <th
                 key={c.key}
                 className={c.className}
@@ -81,7 +85,7 @@ export function ItemTable(p: ItemTableProps) {
         <tbody>
           {p.items.length === 0 ? (
             <tr>
-              <td colSpan={COLUMNS.length} className="item-table__empty">
+              <td colSpan={columns.length} className="item-table__empty">
                 {p.emptyMessage}
               </td>
             </tr>
@@ -111,8 +115,8 @@ export function ItemTable(p: ItemTableProps) {
                   </td>
                   <td className={'c ' + rc}>{titleCase(item.rarity)}</td>
                   <td className="c">{applyPriceMod(item.costGiven, p.priceMod)}</td>
-                  <td className="c">{formatMarket(item.marketPrice)}</td>
-                  <td className="c">{item.quantity}</td>
+                  {p.showMarket && <td className="c">{formatMarket(item.marketPrice)}</td>}
+                  {p.showQuantity && <td className="c">{item.quantity}</td>}
                   <td className={'c ' + (item.locked ? 'accent' : 'muted')} title={item.locked ? 'Locked' : 'Unlocked'}>
                     {item.locked ? '◆' : '◇'}
                   </td>

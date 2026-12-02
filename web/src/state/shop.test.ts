@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { WEALTH_DEFAULTS, type ShopItem } from '../engine/index.ts'
 import {
+  changedFields,
   filterItems,
+  mergeContent,
+  shopContent,
   fingerprint,
   initialShopState,
   isMeaningful,
@@ -104,5 +107,19 @@ describe('working shop copy', () => {
     expect(s.settings.rarityWeights.common).toBe(10)
     expect(s.priceMod).toBe(125)
     expect(sanitizeState(null)).toEqual(initialShopState())
+  })
+})
+
+describe('merging a saved shop changed in two places', () => {
+  const base = shopContent({ ...initialShopState(), name: 'Inn', items: [shopItem('A')] })
+  it('keeps edits made here and takes fields changed elsewhere', () => {
+    const mine = { ...base, items: [shopItem('A'), shopItem('B')] } // added an item here
+    const theirs = { ...base, campaignId: 'c1', name: 'Renamed' } // moved + renamed elsewhere
+    const m = mergeContent(base, mine, theirs)
+    expect([m.campaignId, m.name, m.items.length]).toEqual(['c1', 'Renamed', 2])
+    expect(changedFields(base, m).sort()).toEqual(['campaignId', 'items', 'name'])
+  })
+  it('a field changed in both places keeps the local edit', () => {
+    expect(mergeContent(base, { ...base, name: 'Mine' }, { ...base, name: 'Theirs' }).name).toBe('Mine')
   })
 })

@@ -1,13 +1,18 @@
 // App preferences. Signed out: kept in this browser. Signed in: they belong to the account
 // (the `settings` record, id = user id) and sync between devices; the browser copy is just
-// the starting point until the account's settings arrive.
+// the starting point until the account's settings arrive. Changes apply instantly.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CloudUser } from '../cloud/client.ts'
 import { getRecord, kvGet, kvSet, laterThan, nowIso, putLocal } from '../storage/db.ts'
-import { DEFAULT_PREFS, type Prefs } from './useShopController.ts'
+import { DEFAULT_PREFS, sanitizePrefs, type Prefs } from './prefs.ts'
 
 const PREFS_KEY = 'prefs'
+
+/** Read the browser's copy directly (startup needs the defaults before React state settles). */
+export async function readLocalPrefs(): Promise<Prefs> {
+  return sanitizePrefs(await kvGet<unknown>(PREFS_KEY).catch(() => undefined))
+}
 
 export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, (patch: Partial<Prefs>) => void] {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS)
@@ -16,32 +21,35 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
   const lastAccountJson = useRef<string | null>(null)
 
   useEffect(() => {
-    kvGet<Partial<Prefs>>(PREFS_KEY)
-      .then((stored) => setPrefs((p) => ({ ...p, ...stored })))
-      .catch(() => {})
+    readLocalPrefs()
+      .then((p) => setPrefs(p))
       .finally(() => (loaded.current = true))
   }, [])
 
   useEffect(() => {
     if (loaded.current) void kvSet(PREFS_KEY, prefs).catch(() => {})
+    document.documentElement.dataset.theme = prefs.theme
   }, [prefs])
 
   // Apply the account's settings when they arrive or change on another device.
   useEffect(() => {
-    if (!user) return
+    if (!user) {
+      lastAccountJson.current = null
+      return
+    }
     void getRecord('settings', user.id).then((rec) => {
       if (!rec) return
       const json = JSON.stringify(rec.data)
       if (json === lastAccountJson.current) return
       lastAccountJson.current = json
-      setPrefs((p) => ({ ...p, ...(rec.data as Partial<Prefs>) }))
+      setPrefs(sanitizePrefs(rec.data))
     })
   }, [user, cacheVersion])
 
   const update = useCallback(
     (patch: Partial<Prefs>) => {
       setPrefs((p) => {
-        const next = { ...p, ...patch }
+        const next = sanitizePrefs({ ...p, ...patch })
         if (user) {
           lastAccountJson.current = JSON.stringify(next)
           void getRecord('settings', user.id).then((rec) =>
@@ -51,6 +59,7 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
               createdAt: rec?.createdAt ?? nowIso(),
               updatedAt: laterThan(rec?.updatedAt),
               deletedAt: null,
+              purgedAt: null,
             }),
           )
         }

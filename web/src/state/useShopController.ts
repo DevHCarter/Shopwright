@@ -8,6 +8,7 @@ import {
   createRng,
   generateShop,
   generateShopName,
+  generateShopkeeper,
   rerollShop,
   rerollSingleItem,
   toShopItem,
@@ -16,17 +17,10 @@ import {
   type ShopType,
 } from '../engine/index.ts'
 import { addTransaction, newId, nowIso, putLocal, type CampaignRecord, type ShopRecord } from '../storage/db.ts'
+import type { Prefs } from './prefs.ts'
 import { initialShopState, shopContent, shopReducer, stateFromRecord, type ShopAction, type ShopState } from './shop.ts'
 
-/** App settings. Synced to the account when signed in (Phase 5 adds the settings window). */
-export interface Prefs {
-  /** Show ✦ / ✧ before staple / semi-staple names. */
-  showStapleIndicators: boolean
-  /** shop.py: changing the shop type picks a new random name (on by default). */
-  autoNameOnTypeChange: boolean
-}
-
-export const DEFAULT_PREFS: Prefs = { showStapleIndicators: true, autoNameOnTypeChange: true }
+export type { Prefs } from './prefs.ts'
 
 /** Account context the shop actions need. */
 export interface ShopContext {
@@ -214,6 +208,34 @@ export function useShopController(db: ItemDb | null, prefs: Prefs, ctx: ShopCont
     setStatus(`Opened '${r.name || 'Unnamed Shop'}' (${r.items.length} items)`)
   }, [])
 
+  /** Sell Item tab (shop.py `_log_player_sale`): a player sold an item to the shop. */
+  const logPlayerSale = useCallback(
+    async (item: Item, qty: number, price: string): Promise<boolean> => {
+      if (!ctx.signedIn) return false
+      await addTransaction({
+        campaignId: state.campaignId,
+        shopId: state.savedShopId,
+        shopName: state.name.trim() || `${settings.shopType} Shop`,
+        itemName: item.name,
+        rarity: item.rarity,
+        quantity: Math.max(1, Math.floor(qty) || 1),
+        price,
+        sessionNumber: campaign?.sessionNumber ?? null,
+        action: 'player_sold',
+      })
+      setStatus(`📋 Logged: Player sold ${qty}× '${item.name}' for ${price}`)
+      return true
+    },
+    [ctx.signedIn, state.campaignId, state.savedShopId, state.name, settings.shopType, campaign],
+  )
+
+  /** shop.py `_generate_shopkeeper`: random NPC (custom race list); quirk goes after the appearance. */
+  const generateKeeper = useCallback(() => {
+    const sk = generateShopkeeper(createRng(), prefs.shopkeeperRaces)
+    dispatch({ type: 'setShopkeeper', shopkeeper: { ...sk, appearance: `${sk.appearance}. ${sk.quirk}`, quirk: '' } })
+    setStatus(`✦ Shopkeeper: ${sk.name} (${sk.race})`)
+  }, [prefs.shopkeeperRaces])
+
   const restore = useCallback((s: ShopState) => {
     dispatch({ type: 'restore', state: s })
     setSelectedName(null)
@@ -243,6 +265,8 @@ export function useShopController(db: ItemDb | null, prefs: Prefs, ctx: ShopCont
     setShopType,
     save,
     openShop,
+    generateKeeper,
+    logPlayerSale,
     restore,
   }
 }

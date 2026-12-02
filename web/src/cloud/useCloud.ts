@@ -11,6 +11,7 @@ import {
   onDataChange,
   type CampaignRecord,
   type ShopRecord,
+  type TownRecord,
 } from '../storage/db.ts'
 import { getCloud, type CloudUser } from './client.ts'
 import { SyncEngine, type SyncState } from './sync.ts'
@@ -27,6 +28,7 @@ export interface CloudApi {
   user: CloudUser | null
   sync: SyncState | null
   campaigns: CampaignRecord[]
+  towns: TownRecord[]
   shops: ShopRecord[]
   /** Increases whenever the cache changes (local edit or download). */
   version: number
@@ -43,6 +45,7 @@ export function useCloud(): CloudApi {
   const [ready, setReady] = useState(!cloud)
   const [sync, setSync] = useState<SyncState | null>(null)
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([])
+  const [towns, setTowns] = useState<TownRecord[]>([])
   const [shops, setShops] = useState<ShopRecord[]>([])
   const [version, setVersion] = useState(0)
   const engineRef = useRef<SyncEngine | null>(null)
@@ -109,14 +112,16 @@ export function useCloud(): CloudApi {
   useEffect(() => {
     if (!user) {
       setCampaigns([])
+      setTowns([])
       setShops([])
       return
     }
     let alive = true
-    Promise.all([listRecords('campaigns'), listRecords('shops')])
-      .then(([cs, ss]) => {
+    Promise.all([listRecords('campaigns'), listRecords('shops'), listRecords('towns')])
+      .then(([cs, ss, ts]) => {
         if (!alive) return
         setCampaigns(cs.sort((a, b) => a.name.localeCompare(b.name)))
+        setTowns(ts.sort((a, b) => a.name.localeCompare(b.name)))
         setShops(ss.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
       })
       .catch(() => {})
@@ -149,6 +154,7 @@ export function useCloud(): CloudApi {
     user,
     sync,
     campaigns,
+    towns,
     shops,
     version,
     syncNow,

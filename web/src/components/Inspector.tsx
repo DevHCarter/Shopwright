@@ -12,7 +12,7 @@ interface InspectorProps {
   onMarkSold: (name: string) => void
 }
 
-const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
+export const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase())
 
 /** shop.py splits run-together sentences ("…end.Next…") into paragraphs. */
 function toParagraphs(text: string): string[] {
@@ -23,9 +23,9 @@ function toParagraphs(text: string): string[] {
     .filter(Boolean)
 }
 
-type TextState = { status: 'loading' } | { status: 'ok'; entry: ItemText | undefined } | { status: 'unavailable' }
+export type TextState = { status: 'loading' } | { status: 'ok'; entry: ItemText | undefined } | { status: 'unavailable' }
 
-function useItemText(itemId: string | undefined): TextState {
+export function useItemText(itemId: string | undefined): TextState {
   const [state, setState] = useState<TextState>({ status: 'loading' })
   useEffect(() => {
     if (!itemId) return
@@ -126,7 +126,7 @@ export function Inspector({ item, priceMod, onSetQuantity, onToggleLock, onRerol
   )
 }
 
-function Description({ state }: { state: TextState }) {
+export function Description({ state }: { state: TextState }) {
   if (state.status === 'loading') return <div className="desc muted italic">Loading description…</div>
   if (state.status === 'unavailable') {
     return <div className="desc muted italic">Item descriptions aren't included in the online version yet.</div>

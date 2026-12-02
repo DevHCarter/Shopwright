@@ -13,12 +13,14 @@ export type TabName = (typeof TABS)[number]
 interface TabBarProps {
   active: TabName
   onSelect: (tab: TabName) => void
+  /** Tabs switched off in App Settings */
+  hidden?: readonly string[]
 }
 
-export function TabBar({ active, onSelect }: TabBarProps) {
+export function TabBar({ active, onSelect, hidden = [] }: TabBarProps) {
   return (
     <nav className="tabbar" role="tablist" aria-label="Sections">
-      {TABS.map((tab) => (
+      {TABS.filter((t) => !hidden.includes(t)).map((tab) => (
         <button
           key={tab}
           role="tab"

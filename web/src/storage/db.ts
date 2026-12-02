@@ -21,6 +21,8 @@ export interface SyncFields {
   updatedAt: string
   /** Non-null = in the Trash. */
   deletedAt: string | null
+  /** Non-null = deleted forever (a tombstone with its contents wiped, kept so other devices learn of it). */
+  purgedAt?: string | null
 }
 
 export interface CampaignRecord extends SyncFields {
@@ -58,8 +60,19 @@ export interface TransactionRecord extends SyncFields {
   /** Price as displayed/entered, e.g. "1,500 gp". */
   price: string
   sessionNumber: number | null
-  /** "sold" = shop sold to players; "bought" = shop bought from players (Sell tab). */
-  action: 'sold' | 'bought'
+  action: TransactionAction
+}
+
+/** As in desktop Shopwright: "sold" = the shop sold to the players, "player_sold" = a player
+ * sold to the shop (Sell Item tab); the rest are manual log entries. */
+export type TransactionAction = 'sold' | 'bought' | 'player_sold' | 'refunded' | 'other'
+export const TRANSACTION_ACTIONS: TransactionAction[] = ['sold', 'player_sold', 'bought', 'refunded', 'other']
+export const ACTION_LABELS: Record<TransactionAction, string> = {
+  sold: 'Sold',
+  player_sold: 'Player sold',
+  bought: 'Bought',
+  refunded: 'Refunded',
+  other: 'Other',
 }
 
 /** Account-wide app settings; one record per user, id = user id. */
@@ -269,21 +282,123 @@ export async function clearAccountData(): Promise<void> {
 
 export async function createCampaign(name: string): Promise<CampaignRecord> {
   const ts = nowIso()
-  const rec: CampaignRecord = { id: newId(), name: name.trim(), sessionNumber: 1, createdAt: ts, updatedAt: ts, deletedAt: null }
+  const rec: CampaignRecord = { id: newId(), name: name.trim(), sessionNumber: 1, createdAt: ts, updatedAt: ts, deletedAt: null, purgedAt: null }
   if (!rec.name) throw new Error('Enter a campaign name.')
   await putLocal('campaigns', rec)
   return rec
 }
 
 export async function addTransaction(
-  t: Omit<TransactionRecord, keyof SyncFields>,
+  t: Omit<TransactionRecord, keyof SyncFields | 'purgedAt'>,
 ): Promise<TransactionRecord> {
   const ts = nowIso()
-  const rec: TransactionRecord = { ...t, id: newId(), createdAt: ts, updatedAt: ts, deletedAt: null }
+  const rec: TransactionRecord = { ...t, id: newId(), createdAt: ts, updatedAt: ts, deletedAt: null, purgedAt: null }
   await putLocal('transactions', rec)
   return rec
 }
 
 export async function listTransactions(): Promise<TransactionRecord[]> {
   return (await listRecords('transactions')).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+}
+
+export async function createTown(campaignId: string, name: string, citySize = ''): Promise<TownRecord> {
+  const ts = nowIso()
+  const rec: TownRecord = { id: newId(), campaignId, name: name.trim(), citySize, createdAt: ts, updatedAt: ts, deletedAt: null, purgedAt: null }
+  if (!rec.name) throw new Error('Enter a town name.')
+  await putLocal('towns', rec)
+  return rec
+}
+
+// ── Trash ───────────────────────────────────────────────────────────────────
+// Moving something to the Trash stamps deletedAt. A campaign takes its towns and shops with
+// it (same stamp), a town takes its shops, and restoring brings back exactly those.
+
+export type TrashTable = 'campaigns' | 'towns' | 'shops' | 'transactions'
+
+export async function moveToTrash(table: TrashTable, id: string): Promise<void> {
+  const ts = nowIso()
+  const rec = await getRecord(table, id)
+  if (!rec || rec.deletedAt) return
+  await patchLocal(table, id, { deletedAt: ts } as never)
+  if (table === 'campaigns') {
+    for (const t of await listRecords('towns')) if (t.campaignId === id) await patchLocal('towns', t.id, { deletedAt: ts })
+    for (const s of await listRecords('shops')) if (s.campaignId === id) await patchLocal('shops', s.id, { deletedAt: ts })
+  } else if (table === 'towns') {
+    for (const s of await listRecords('shops')) if (s.townId === id) await patchLocal('shops', s.id, { deletedAt: ts })
+  }
+}
+
+export async function restoreFromTrash(table: TrashTable, id: string): Promise<void> {
+  const rec = await getRecord(table, id)
+  if (!rec?.deletedAt || rec.purgedAt) return
+  const stamp = rec.deletedAt
+  if (table === 'shops') {
+    // Its folder may still be in the Trash (or gone): then it comes back to Unsorted.
+    const s = rec as ShopRecord
+    const camp = s.campaignId ? await getRecord('campaigns', s.campaignId) : undefined
+    const town = s.townId ? await getRecord('towns', s.townId) : undefined
+    const campOk = !!camp && !camp.deletedAt
+    await patchLocal('shops', id, {
+      deletedAt: null,
+      campaignId: campOk ? s.campaignId : null,
+      townId: campOk && town && !town.deletedAt ? s.townId : null,
+    })
+    return
+  }
+  if (table === 'towns') {
+    const t = rec as TownRecord
+    const camp = t.campaignId ? await getRecord('campaigns', t.campaignId) : undefined
+    if (camp?.deletedAt && !camp.purgedAt) await patchLocal('campaigns', camp.id, { deletedAt: null }) // a town needs its campaign
+    await patchLocal('towns', id, { deletedAt: null })
+    for (const s of await listRecords('shops', { includeDeleted: true }))
+      if (s.townId === id && s.deletedAt === stamp && !s.purgedAt) await patchLocal('shops', s.id, { deletedAt: null })
+    return
+  }
+  await patchLocal(table, id, { deletedAt: null } as never)
+  if (table === 'campaigns') {
+    for (const t of await listRecords('towns', { includeDeleted: true }))
+      if (t.campaignId === id && t.deletedAt === stamp && !t.purgedAt) await patchLocal('towns', t.id, { deletedAt: null })
+    for (const s of await listRecords('shops', { includeDeleted: true }))
+      if (s.campaignId === id && s.deletedAt === stamp && !s.purgedAt) await patchLocal('shops', s.id, { deletedAt: null })
+  }
+}
+
+/** Delete forever: keep a tombstone with the contents wiped. */
+export async function purge(table: TrashTable, id: string): Promise<void> {
+  const rec = await getRecord(table, id)
+  if (!rec || rec.purgedAt) return
+  const ts = nowIso()
+  const wipe: Record<string, unknown> = { deletedAt: rec.deletedAt ?? ts, purgedAt: ts }
+  if (table === 'shops') Object.assign(wipe, { items: [], notes: '', shopkeeper: null })
+  await patchLocal(table, id, wipe as never)
+  if (table === 'campaigns' || table === 'towns') {
+    // Everything that went to the Trash with it goes too.
+    const key = table === 'campaigns' ? 'campaignId' : 'townId'
+    for (const s of await listRecords('shops', { includeDeleted: true }))
+      if (s[key] === id && s.deletedAt === rec.deletedAt && !s.purgedAt) await purge('shops', s.id)
+    if (table === 'campaigns')
+      for (const t of await listRecords('towns', { includeDeleted: true }))
+        if (t.campaignId === id && t.deletedAt === rec.deletedAt && !t.purgedAt) await purge('towns', t.id)
+  }
+}
+
+export interface TrashEntry {
+  table: TrashTable
+  record: TableRecords[TrashTable]
+}
+
+/** Everything in the Trash (not deleted forever), newest first. */
+export async function listTrash(): Promise<TrashEntry[]> {
+  const out: TrashEntry[] = []
+  for (const table of ['campaigns', 'towns', 'shops', 'transactions'] as const) {
+    for (const r of await listRecords(table, { includeDeleted: true })) if (r.deletedAt && !r.purgedAt) out.push({ table, record: r })
+  }
+  return out.sort((a, b) => (b.record.deletedAt ?? '').localeCompare(a.record.deletedAt ?? ''))
+}
+
+/** Every record of every table, Trash included (for "Download all my data"). */
+export async function exportAll(): Promise<Record<TableName, unknown[]>> {
+  const out = {} as Record<TableName, unknown[]>
+  for (const t of TABLES) out[t] = (await listRecords(t, { includeDeleted: true })).filter((r) => !r.purgedAt)
+  return out
 }

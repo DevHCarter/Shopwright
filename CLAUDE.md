@@ -162,10 +162,11 @@ add a scheduled keep-alive or move to a paid plan.
       (Site URL + redirect URLs for localhost:5173 and the deployed domain); add
       `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` as Cloudflare build variables;
       Discord provider optional (its button appears automatically once enabled).*
-- [ ] **5. Remaining tabs:** Campaigns & Saves (folders, Unsorted, move, Trash), Gallery
+- [x] **5. Remaining tabs:** Campaigns & Saves (folders, Unsorted, move, Trash), Gallery
       (virtualized), Sell, Shopkeeper, Shop Info, Transaction Log (per campaign, CSV export),
       App Settings (synced, instant). "Import from desktop Shopwright" (`shops.db` + old JSON)
-      and "Download all my data".
+      and "Download all my data". *Built Dec 2026. User setup: run
+      `supabase/migrations/20261202000000_phase5.sql` after the init migration.*
 - [ ] **6. Go public:** PWA manifest + offline; resolve copyright (item text); remove Cloudflare
       Access; custom domain (user is choosing a name); Supabase keep-alive or paid plan.
 - [ ] **7. Player share links:** read-only, live.
@@ -203,6 +204,19 @@ add a scheduled keep-alive or move to a paid plan.
   server `synced_at` cursor with 5 s overlap, then push outbox; status idle/syncing/offline/
   error), `useCloud.ts` (auth, engine lifecycle, campaign/shop lists). Schema + RLS:
   `supabase/migrations/20261201000000_init.sql`; trigger ignores updates older than the row.
+- Phase 5 tabs: `web/src/tabs/` (Sell, Gallery, Shopkeeper, ShopInfo, Log, Saves) +
+  `components/SettingsDialog.tsx`. Settings = `state/prefs.ts` (`sanitizePrefs`; startup
+  defaults apply to a fresh shop when nothing is in progress; light theme via
+  `html[data-theme]`). Gallery is virtualized by hand (fixed 26 px rows). Trash: `deletedAt`
+  stamp, a campaign/town takes its towns/shops with it (same stamp) and restore brings exactly
+  those back; "Delete forever" = `purgedAt` tombstone with contents wiped (syncs to devices).
+  Transaction actions as in shop.py: sold, player_sold (Sell tab), bought, refunded, other.
+- Saved-shop autosave is a three-way merge (`mergeContent` in state/shop.ts): only fields
+  edited here are written; fields changed elsewhere (another device, or a move/rename in
+  Campaigns & Saves while the shop is open) are merged into the open shop.
+- Import from desktop: `data/importDesktop.ts` reads shops.db with sql.js (lazy-loaded wasm)
+  or a single-shop JSON export; drops item descriptions; fixes blank item_id by name lookup;
+  merges campaigns by name. Importing twice duplicates shops (by design, user is warned).
 - Dev-only fake cloud: in `npm run dev`, localStorage `shopwright:fakeCloud` = `1` swaps
   Supabase for an in-browser fake with instant sign-in (`window.__fakeRemote.offline` to
   simulate offline). Browser tests use it; production builds never enable it.

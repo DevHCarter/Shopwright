@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccountDialog, NewCampaignDialog, SaveFirstDialog } from './components/Dialogs.tsx'
+import { SettingsDialog } from './components/SettingsDialog.tsx'
 import { TabBar, type TabName } from './components/TabBar.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { useCloud } from './cloud/useCloud.ts'
@@ -15,11 +16,16 @@ import {
   putLocal,
   type ShopRecord,
 } from './storage/db.ts'
-import { fingerprint, sanitizeState, shopContent, stateFromRecord } from './state/shop.ts'
-import { usePrefs } from './state/usePrefs.ts'
+import { changedFields, freshShopState, mergeContent, sanitizeState, shopContent, stateFromRecord, type ShopContent } from './state/shop.ts'
+import { readLocalPrefs, usePrefs } from './state/usePrefs.ts'
 import { useShopController } from './state/useShopController.ts'
+import { GalleryTab } from './tabs/GalleryTab.tsx'
+import { LogTab } from './tabs/LogTab.tsx'
 import { SavesTab } from './tabs/SavesTab.tsx'
+import { SellTab } from './tabs/SellTab.tsx'
+import { ShopInfoTab } from './tabs/ShopInfoTab.tsx'
 import { ShopTab } from './tabs/ShopTab.tsx'
+import { ShopkeeperTab } from './tabs/ShopkeeperTab.tsx'
 
 /** Working-shop copy (survives a refresh) — written this long after the last change. */
 const WORKING_COPY_DELAY_MS = 300
@@ -36,11 +42,12 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState<{ reason?: string } | null>(null)
   const [newCampaignOpen, setNewCampaignOpen] = useState(false)
   const [saveFirst, setSaveFirst] = useState<{ action: string; then: () => void } | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const cloud = useCloud()
   const signedIn = !!cloud.user
 
-  const [prefs] = usePrefs(cloud.user, cloud.version)
+  const [prefs, updatePrefs] = usePrefs(cloud.user, cloud.version)
   const ctl = useShopController(db, prefs, { signedIn, campaigns: cloud.campaigns })
   const { state, dispatch, campaign, folderName } = ctl
   const latest = useRef(state)
@@ -52,12 +59,15 @@ export default function App() {
       .then((items) => setDb(createItemDb(items)))
       .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : String(err)))
 
-    kvGet<unknown>(WORKING_COPY_KEY)
-      .then((raw) => {
+    Promise.all([kvGet<unknown>(WORKING_COPY_KEY), readLocalPrefs()])
+      .then(([raw, localPrefs]) => {
         if (raw) {
           const s = sanitizeState(raw)
           dispatch({ type: 'restore', state: s })
           if (s.items.length) ctl.setStatus(`Reopened '${s.name.trim() || 'Unnamed Shop'}' (${s.items.length} items).`)
+        } else {
+          // Nothing in progress: a fresh shop with the App Settings startup defaults
+          dispatch({ type: 'restore', state: freshShopState(localPrefs) })
         }
       })
       .catch(() => {
@@ -90,8 +100,12 @@ export default function App() {
   }, [booted, cloud.ready, signedIn, state.savedShopId, state.campaignId, state.townId, dispatch])
 
   // ── Saved shop: autosave every change, pick up newer cloud versions ──────
-  /** Fingerprint of the saved shop as last written / loaded (null = not known yet). */
-  const lastWritten = useRef<{ id: string; fp: string } | null>(null)
+  /**
+   * The saved shop's contents as last written or loaded: the common base for merging. Only
+   * fields that differ from it are written, so a change made elsewhere (another device, or a
+   * move/rename in Campaigns & Saves) isn't overwritten by an autosave of other fields.
+   */
+  const lastWritten = useRef<{ id: string; base: ShopContent } | null>(null)
 
   // Reconcile the open shop with its record whenever either may have changed.
   useEffect(() => {
@@ -109,16 +123,27 @@ export default function App() {
         }
         return
       }
+      if (rec.deletedAt) {
+        // Moved to the Trash (here or on another device): keep working on it as an unsaved copy.
+        dispatch({ type: 'markUnsaved' })
+        ctl.setStatus(`'${rec.name || 'This shop'}' was moved to the Trash — it’s still open as an unsaved copy.`)
+        return
+      }
       const recState = stateFromRecord(rec)
-      const recFp = fingerprint(recState)
+      const theirs = shopContent(recState)
       const lw = lastWritten.current
       const newerInCloud = !cur.savedAt || rec.updatedAt > cur.savedAt
-      const firstLook = !lw || lw.id !== id
-      // Load the cloud version if it's newer — unless there are local edits not yet written.
-      if (newerInCloud && (firstLook || fingerprint(cur) === lw.fp)) {
-        dispatch({ type: 'restore', state: recState })
+      if (!lw || lw.id !== id) {
+        // First look at this shop (startup / just opened). A newer saved version wins;
+        // otherwise local edits made before a refresh get written by the autosave below.
+        if (newerInCloud) dispatch({ type: 'restore', state: recState })
+        lastWritten.current = { id, base: theirs }
+      } else if (newerInCloud) {
+        // Changed elsewhere: take those fields, keep fields edited here (still to be written).
+        const merged = mergeContent(lw.base, shopContent(cur), theirs)
+        dispatch({ type: 'restore', state: { ...cur, ...merged, savedAt: rec.updatedAt } })
+        lastWritten.current = { id, base: theirs }
       }
-      if (firstLook || newerInCloud) lastWritten.current = { id, fp: recFp }
     })
     return () => {
       alive = false
@@ -126,20 +151,24 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booted, signedIn, state.savedShopId, cloud.version])
 
-  // Write changes to the saved shop (local cache now, cloud via sync).
+  // Write changes to the saved shop (local cache now, cloud via sync): only the fields
+  // edited here, on top of the current record.
   useEffect(() => {
     const id = state.savedShopId
     const lw = lastWritten.current
     if (!signedIn || !id || !lw || lw.id !== id) return
-    const fp = fingerprint(state)
-    if (fp === lw.fp) return
+    const mine = shopContent(state)
+    if (!changedFields(lw.base, mine).length) return
     const t = setTimeout(async () => {
       const rec = await getRecord('shops', id)
-      if (!rec || latest.current.savedShopId !== id) return
+      if (!rec || rec.deletedAt || latest.current.savedShopId !== id || lastWritten.current?.id !== id) return
+      // Merge in case the record changed elsewhere and that hasn't reached the open shop yet.
+      const merged = mergeContent(lastWritten.current.base, mine, shopContent(stateFromRecord(rec)))
       const updatedAt = laterThan(rec.updatedAt)
-      await putLocal('shops', { ...rec, ...shopContent(state), updatedAt })
-      lastWritten.current = { id, fp }
-      dispatch({ type: 'markSaved', shopId: id, savedAt: updatedAt })
+      await putLocal('shops', { ...rec, ...merged, updatedAt })
+      lastWritten.current = { id, base: merged }
+      if (changedFields(mine, merged).length) dispatch({ type: 'restore', state: { ...state, ...merged, savedAt: updatedAt } })
+      else dispatch({ type: 'markSaved', shopId: id, savedAt: updatedAt })
     }, AUTOSAVE_DELAY_MS)
     return () => clearTimeout(t)
   }, [state, signedIn, dispatch])
@@ -152,7 +181,7 @@ export default function App() {
     if (!latest.current.items.length) return ctl.setStatus('Generate a shop first.')
     try {
       const rec = await ctl.save()
-      lastWritten.current = { id: rec.id, fp: fingerprint(stateFromRecord(rec)) }
+      lastWritten.current = { id: rec.id, base: shopContent(stateFromRecord(rec)) }
       return rec
     } catch (e) {
       ctl.setStatus(`⚠ Save failed: ${e instanceof Error ? e.message : String(e)}`)
@@ -173,7 +202,7 @@ export default function App() {
     (rec: ShopRecord) =>
       guardUnsaved(`opening '${rec.name || 'Unnamed Shop'}'`, () => {
         ctl.openShop(rec)
-        lastWritten.current = { id: rec.id, fp: fingerprint(stateFromRecord(rec)) }
+        lastWritten.current = { id: rec.id, base: shopContent(stateFromRecord(rec)) }
         setTab('Shop')
       }),
     [guardUnsaved, ctl],
@@ -219,9 +248,10 @@ export default function App() {
         session={campaign?.sessionNumber ?? null}
         onSessionChange={changeSession}
         onAccount={() => setAccountOpen({})}
+        onSettings={() => setSettingsOpen(true)}
       />
-      <TabBar active={tab} onSelect={setTab} />
-      {tab === 'Shop' ? (
+      <TabBar active={tab} onSelect={setTab} hidden={prefs.hiddenTabs} />
+      {tab === 'Shop' || (prefs.hiddenTabs as string[]).includes(tab) ? (
         <ShopTab
           ctl={ctl}
           db={db}
@@ -232,14 +262,23 @@ export default function App() {
           soldLogNote={soldLogNote}
         />
       ) : tab === 'Campaigns & Saves' ? (
-        <SavesTab cloud={cloud} openShopId={state.savedShopId} onOpen={openShop} onSignIn={() => askSignIn('Sign in to save shops.')} />
+        <SavesTab
+          cloud={cloud}
+          openShopId={state.savedShopId}
+          currentCampaignId={campaign?.id ?? null}
+          onOpen={openShop}
+          onSignIn={() => askSignIn('Sign in to save shops.')}
+        />
+      ) : tab === 'Sell Item' ? (
+        <SellTab db={db} ctl={ctl} prefs={prefs} signedIn={signedIn} onSignIn={() => askSignIn('Sign in to keep a transaction log.')} />
+      ) : tab === 'Item Gallery' ? (
+        <GalleryTab db={db} ctl={ctl} />
+      ) : tab === 'Shopkeeper' ? (
+        <ShopkeeperTab ctl={ctl} prefs={prefs} />
+      ) : tab === 'Shop Info' ? (
+        <ShopInfoTab state={state} />
       ) : (
-        <div className="placeholder">
-          <div className="panel px placeholder__box">
-            <h2 className="panel__title">{tab}</h2>
-            <p className="muted italic">This tab arrives in Phase 5.</p>
-          </div>
-        </div>
+        <LogTab cloud={cloud} currentCampaignId={campaign?.id ?? null} onSignIn={() => askSignIn('Sign in to keep a transaction log.')} />
       )}
 
       <SaveFirstDialog
@@ -259,6 +298,18 @@ export default function App() {
             .then(() => next?.())
             .catch(() => {})
         }}
+      />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        prefs={prefs}
+        onChange={updatePrefs}
+        signedIn={signedIn}
+        onSignIn={() => {
+          setSettingsOpen(false)
+          askSignIn('Sign in to keep your data in your account.')
+        }}
+        items={db?.all ?? null}
       />
       <AccountDialog open={!!accountOpen} reason={accountOpen?.reason} cloud={cloud} onClose={() => setAccountOpen(null)} />
       <NewCampaignDialog

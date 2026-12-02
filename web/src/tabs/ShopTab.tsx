@@ -8,7 +8,8 @@ import { ItemTable } from '../components/ItemTable.tsx'
 import { StockSettings } from '../components/StockSettings.tsx'
 import type { ItemDb } from '../engine/index.ts'
 import { filterItems, sortItems, type SortColumn, type SortState } from '../state/shop.ts'
-import type { Prefs, ShopController } from '../state/useShopController.ts'
+import type { Prefs } from '../state/prefs.ts'
+import type { ShopController } from '../state/useShopController.ts'
 
 interface ShopTabProps {
   ctl: ShopController
@@ -122,6 +123,8 @@ export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLog
           onContextMenu={(name, x, y) => setMenu({ name, x, y })}
           priceMod={state.priceMod}
           showStapleIndicators={prefs.showStapleIndicators}
+          showQuantity={prefs.showQuantityColumn}
+          showMarket={prefs.showMarketColumn}
           emptyMessage={emptyMessage}
         />
 

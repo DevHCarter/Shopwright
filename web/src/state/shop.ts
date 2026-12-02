@@ -18,6 +18,7 @@ import {
   type WeightedRarity,
 } from '../engine/index.ts'
 import type { ShopRecord, SyncFields } from '../storage/db.ts'
+import type { Prefs } from './prefs.ts'
 
 export interface ShopState {
   name: string
@@ -51,8 +52,10 @@ export function stableStringify(v: unknown): string {
   )
 }
 
+export type ShopContent = Omit<ShopRecord, keyof SyncFields | 'purgedAt'>
+
 /** A saved shop's record contents, from the shop state. */
-export function shopContent(s: ShopState): Omit<ShopRecord, keyof SyncFields> {
+export function shopContent(s: ShopState): ShopContent {
   return {
     campaignId: s.campaignId,
     townId: s.townId,
@@ -63,6 +66,23 @@ export function shopContent(s: ShopState): Omit<ShopRecord, keyof SyncFields> {
     notes: s.notes,
     shopkeeper: s.shopkeeper,
   }
+}
+
+/** Fields whose values differ between two versions of a shop's contents. */
+export function changedFields(a: ShopContent, b: ShopContent): (keyof ShopContent)[] {
+  return (Object.keys(a) as (keyof ShopContent)[]).filter((k) => stableStringify(a[k]) !== stableStringify(b[k]))
+}
+
+/**
+ * Three-way merge for a saved shop that changed both here and elsewhere (another device, or
+ * Campaigns & Saves moving/renaming the open shop). `base` = the version both started from.
+ * Fields changed only elsewhere come from `theirs`; fields changed here are kept.
+ */
+export function mergeContent(base: ShopContent, mine: ShopContent, theirs: ShopContent): ShopContent {
+  const out = { ...mine } as Record<string, unknown>
+  const mineChanged = new Set(changedFields(base, mine))
+  for (const k of changedFields(base, theirs)) if (!mineChanged.has(k)) out[k] = theirs[k]
+  return out as unknown as ShopContent
 }
 
 /** Open a saved shop: its record as shop state (validated, since it may come from anywhere). */
@@ -97,6 +117,23 @@ export function initialShopState(): ShopState {
     townId: null,
     savedShopId: null,
     savedAt: null,
+  }
+}
+
+/** A new, empty shop using the App Settings startup defaults. */
+export function freshShopState(prefs: Prefs): ShopState {
+  const s = initialShopState()
+  return {
+    ...s,
+    settings: {
+      ...s.settings,
+      shopType: prefs.defaultShopType,
+      citySize: prefs.defaultCitySize,
+      wealth: prefs.defaultWealth,
+      rarityWeights: { ...WEALTH_DEFAULTS[prefs.defaultWealth] },
+      excludeHomebrew: prefs.defaultExcludeHomebrew,
+    },
+    priceMod: prefs.defaultPriceMod,
   }
 }
 
@@ -154,13 +191,15 @@ export function weightTotal(w: RarityWeights): number {
 /** 0 = neutral, 1 = include, 2 = exclude (shop.py's 3-state tag buttons). */
 export type TagState = 0 | 1 | 2
 
-export function tagState(settings: ShopSettings, tag: string): TagState {
+export type TagFilters = Pick<ShopSettings, 'tagFilters' | 'tagExcludes'>
+
+export function tagState(settings: TagFilters, tag: string): TagState {
   if (settings.tagFilters.includes(tag)) return 1
   if (settings.tagExcludes.includes(tag)) return 2
   return 0
 }
 
-export function withTagState(settings: ShopSettings, tag: string, state: TagState): ShopSettings {
+export function withTagState<T extends TagFilters>(settings: T, tag: string, state: TagState): T {
   const tagFilters = settings.tagFilters.filter((t) => t !== tag)
   const tagExcludes = settings.tagExcludes.filter((t) => t !== tag)
   if (state === 1) tagFilters.push(tag)
@@ -233,6 +272,8 @@ export type ShopAction =
   /** Forget the saved-shop link (signed out, or the saved shop is gone). */
   | { type: 'markUnsaved' }
   | { type: 'setFolder'; campaignId: string | null; townId: string | null }
+  | { type: 'setShopkeeper'; shopkeeper: Shopkeeper | null }
+  | { type: 'setNotes'; notes: string }
   | { type: 'restore'; state: ShopState }
 
 export function shopReducer(state: ShopState, action: ShopAction): ShopState {
@@ -276,6 +317,10 @@ export function shopReducer(state: ShopState, action: ShopAction): ShopState {
       return state.savedShopId ? { ...state, savedShopId: null, savedAt: null } : state
     case 'setFolder':
       return { ...state, campaignId: action.campaignId, townId: action.townId }
+    case 'setShopkeeper':
+      return { ...state, shopkeeper: action.shopkeeper }
+    case 'setNotes':
+      return { ...state, notes: action.notes }
     case 'restore':
       return action.state
   }

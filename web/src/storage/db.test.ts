@@ -11,6 +11,7 @@ import {
   applyRemote,
   clearAccountData,
   createCampaign,
+  createTown,
   getRecord,
   kvDelete,
   kvGet,
@@ -19,9 +20,13 @@ import {
   listOutbox,
   listRecords,
   listTransactions,
+  listTrash,
+  moveToTrash,
   patchLocal,
+  purge,
   putLocal,
   resetDbForTests,
+  restoreFromTrash,
   type ShopRecord,
 } from './db.ts'
 
@@ -51,6 +56,7 @@ const shop = (name: string, over: Partial<ShopRecord> = {}): ShopRecord => ({
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
   deletedAt: null,
+  purgedAt: null,
   ...over,
 })
 
@@ -163,5 +169,42 @@ describe('sync between two devices', () => {
     await engine.syncNow()
     expect(engine.getState()).toMatchObject({ kind: 'idle', pending: 0 })
     expect(cloud.tables.get('campaigns')?.size).toBe(1)
+  })
+})
+
+describe('Trash', () => {
+  it('a campaign takes its towns and shops with it, and brings them back', async () => {
+    const c = await createCampaign('Strahd')
+    const t = await createTown(c.id, 'Vallaki')
+    await putLocal('shops', shop('In town', { campaignId: c.id, townId: t.id }))
+    await putLocal('shops', shop('Elsewhere'))
+    await moveToTrash('campaigns', c.id)
+    expect((await listRecords('shops')).map((s) => s.name)).toEqual(['Elsewhere'])
+    expect((await listTrash()).map((e) => e.table).sort()).toEqual(['campaigns', 'shops', 'towns'])
+    await restoreFromTrash('campaigns', c.id)
+    expect((await listRecords('shops')).length).toBe(2)
+    expect((await listRecords('towns')).length).toBe(1)
+    expect(await listTrash()).toEqual([])
+  })
+
+  it('a restored shop whose campaign is still trashed goes to Unsorted', async () => {
+    const c = await createCampaign('Gone')
+    const s = shop('Orphan', { campaignId: c.id })
+    await putLocal('shops', s)
+    await moveToTrash('campaigns', c.id)
+    await restoreFromTrash('shops', s.id)
+    expect((await getRecord('shops', s.id))?.campaignId).toBeNull()
+  })
+
+  it('delete forever leaves a wiped tombstone that syncs', async () => {
+    const s = shop('Secret', { items: [{ name: 'Rope' } as never], notes: 'x' })
+    await putLocal('shops', s)
+    await moveToTrash('shops', s.id)
+    await purge('shops', s.id)
+    const rec = await getRecord('shops', s.id)
+    expect(rec?.purgedAt).toBeTruthy()
+    expect([rec?.items, rec?.notes]).toEqual([[], ''])
+    expect(await listTrash()).toEqual([])
+    expect(fromRow('shops', toRow('shops', rec!)).purgedAt).toBe(rec?.purgedAt)
   })
 })

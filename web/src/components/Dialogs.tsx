@@ -344,3 +344,62 @@ export function NewCampaignDialog(props: { open: boolean; onCreate: (name: strin
     </Modal>
   )
 }
+
+// ── One-line text prompt (rename, new town, …) ─────────────────────────────
+
+export function PromptDialog(props: {
+  /** null = closed */
+  prompt: { title: string; label: string; initial?: string; confirm: string; onSubmit: (value: string) => Promise<void> | void } | null
+  onClose: () => void
+}) {
+  const p = props.prompt
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setValue(p?.initial ?? '')
+    setError('')
+  }, [p])
+  const submit = async () => {
+    if (!p) return
+    if (!value.trim()) return setError(`Enter a ${p.label.toLowerCase()}.`)
+    try {
+      await p.onSubmit(value.trim())
+      props.onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <Modal
+      open={!!p}
+      title={p?.title ?? ''}
+      onClose={props.onClose}
+      width={360}
+      footer={
+        <>
+          <button className="btn btn--secondary btn--sm" onClick={props.onClose}>
+            Cancel
+          </button>
+          <button className="btn btn--sm" onClick={() => void submit()}>
+            {p?.confirm ?? 'OK'}
+          </button>
+        </>
+      }
+    >
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <label className="form__row">
+          {p?.label}
+          <input className="field" value={value} autoFocus onChange={(e) => setValue(e.target.value)} />
+        </label>
+        {error && <div className="error small">{error}</div>}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  )
+}
