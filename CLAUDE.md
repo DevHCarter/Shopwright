@@ -169,6 +169,11 @@ add a scheduled keep-alive or move to a paid plan.
       `supabase/migrations/20261202000000_phase5.sql` after the init migration.*
 - [ ] **6. Go public:** PWA manifest + offline; resolve copyright (item text); remove Cloudflare
       Access; custom domain (user is choosing a name); Supabase keep-alive or paid plan.
+      *Built Dec 2026: PWA (manifest, icons, hand-written service worker), copyright resolved
+      by shipping NO item data (user decision: each user imports their own item CSV, kept in
+      their browser only), daily Supabase keep-alive cron. Items.csv / items.json untracked
+      (history not rewritten, user decision). Remaining user steps: custom domain
+      shop-wright.app, remove Cloudflare Access, Supabase Auth URLs for the new domain.*
 - [ ] **7. Player share links:** read-only, live.
 - [ ] **8. Polish:** light theme, README rewrite, feedback link, optional Tauri build.
 
@@ -217,6 +222,20 @@ add a scheduled keep-alive or move to a paid plan.
 - Import from desktop: `data/importDesktop.ts` reads shops.db with sql.js (lazy-loaded wasm)
   or a single-shop JSON export; drops item descriptions; fixes blank item_id by name lookup;
   merges campaigns by name. Importing twice duplicates shops (by design, user is warned).
+- Item list (Phase 6): the app ships with no items. Users import an Items.csv-format CSV
+  (`data/itemsCsv.ts` = browser port of build_items.py, parity-tested against the real
+  Items.csv in `itemsCsv.test.ts`); stored in IndexedDB kv `catalog:items|text|info`, per
+  browser, never uploaded, not wiped on sign-out. `data/items.ts` `loadCatalog()`; in
+  `npm run dev` only, the generated public/data/*.json stand in until something is imported
+  (localStorage `shopwright:noBundledItems=1` hides them). Builds strip public/data/.
+  Import UI: `components/ItemListImport.tsx` (empty Shop/Gallery/Sell tabs + Settings).
+- PWA: `public/manifest.webmanifest`, `public/icons/`, service worker template
+  `src/sw-template.js` → `dist/sw.js` by a plugin in vite.config.ts (precache list + version
+  hash; wasm cached on first use; Google Fonts cached; Supabase untouched). Registered in
+  main.tsx, production only. vite-plugin-pwa was planned but its workbox deps 404 on npm.
+- Worker: `web/worker/index.ts` serves assets and runs a daily cron (wrangler.jsonc
+  `triggers`) calling Supabase RPC `keepalive()` (migration `20261203000000_keepalive.sql`,
+  security invoker, no table access). Supabase URL + publishable key are wrangler `vars`.
 - Dev-only fake cloud: in `npm run dev`, localStorage `shopwright:fakeCloud` = `1` swaps
   Supabase for an in-browser fake with instant sign-in (`window.__fakeRemote.offline` to
   simulate offline). Browser tests use it; production builds never enable it.

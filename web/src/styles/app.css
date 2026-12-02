@@ -834,3 +834,23 @@ textarea.field { resize: vertical; font-family: inherit; }
 .settings__races { font-family: var(--font-ui); }
 .settings section > .btn { align-self: flex-start; }
 .btn--disabled { opacity: 0.5; pointer-events: none; }
+
+/* Item list import (Shopwright ships without items) */
+.item-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 620px;
+  margin: 24px auto;
+  padding: 18px 22px;
+  background: var(--bg);
+  font-family: var(--font-ui);
+  font-size: 10pt;
+}
+.item-import p { margin: 0; }
+.item-import__title { margin: 0; font-size: 14pt; color: var(--accent); }
+.item-import__help ul, .item-import__warnings { margin: 4px 0 0; padding-left: 18px; }
+.item-import__help .mono, .item-import__warnings { font-family: var(--font-mono); font-size: 9pt; }
+.item-import__help summary, .item-import details summary { cursor: pointer; }
+.item-import__warnings { max-height: 160px; overflow: auto; }
+.welcome-page { flex: 1; overflow: auto; padding: 0 12px; }

@@ -27,3 +27,7 @@ Thumbs.db
 
 # Personal to-do notes (not committed)
 /todo/
+
+# Item database: copyrighted descriptions (WotC, The Griffon's Saddlebag). Local only —
+# the web app ships without items and users import their own list.
+/Items.csv

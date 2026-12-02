@@ -2,16 +2,15 @@
 
 Usage (from the repo root):
     python scripts/build_items.py           # regenerate both files
-    python scripts/build_items.py --check   # fail if the committed items.json is stale
+    python scripts/build_items.py --check   # fail if items.json is stale
 
-Writes:
+Writes (both gitignored and stripped from builds — for `npm run dev` and tests only):
     web/public/data/items.json      — every field the generator/UI needs, no description text
                                       (plus a precomputed `sentient` flag derived from it).
-                                      COMMITTED to git: the Cloudflare build serves it as-is.
     web/public/data/item-text.json  — { id: {"text": ..., "table": ...} } for items that have them.
-                                      Gitignored and excluded from deploys (copyrighted text).
 
-After editing Items.csv, rerun this script and commit the new items.json.
+The deployed web app has no item data: users import an item list CSV in the browser, which
+web/src/data/itemsCsv.ts parses exactly like this script (checked by itemsCsv.test.ts).
 
 Fixes vs. shop.py:
     - shop.py read raw["Item ID"]; the CSV column is "ID". We read "ID".
@@ -111,17 +110,17 @@ def main() -> int:
     items_json = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
 
     if "--check" in sys.argv:
-        # items.json is committed (the deploy uses it), so make sure it matches Items.csv.
+        # Make sure the local items.json matches Items.csv.
         current = items_path.read_text(encoding="utf-8") if items_path.exists() else None
         if current != items_json:
             print("[ERROR] web/public/data/items.json is out of date with Items.csv. "
-                  "Run `npm run data` (in web/) and commit the result.", file=sys.stderr)
+                  "Run `npm run data` (in web/).", file=sys.stderr)
             return 1
         print("[OK] items.json matches Items.csv")
         return 0
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    # newline="\n" keeps the file byte-identical on every OS (it's committed to git)
+    # newline="\n" keeps the file byte-identical on every OS
     items_path.write_text(items_json, encoding="utf-8", newline="\n")
     text_path.write_text(json.dumps(texts, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 

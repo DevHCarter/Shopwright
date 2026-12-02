@@ -4,6 +4,7 @@ import { ContextMenu } from '../components/ContextMenu.tsx'
 import { ConfirmDialog, MarkSoldDialog } from '../components/Dialogs.tsx'
 import { Icon } from '../components/Icon.tsx'
 import { Inspector } from '../components/Inspector.tsx'
+import { ItemListWelcome } from '../components/ItemListImport.tsx'
 import { ItemTable } from '../components/ItemTable.tsx'
 import { StockSettings } from '../components/StockSettings.tsx'
 import type { ItemDb } from '../engine/index.ts'
@@ -14,7 +15,8 @@ import type { ShopController } from '../state/useShopController.ts'
 interface ShopTabProps {
   ctl: ShopController
   db: ItemDb | null
-  loadError: string | null
+  /** No item list imported: generating isn't possible until one is. */
+  noItemList: boolean
   prefs: Prefs
   /** Generate, asking to save the current shop first if it isn't saved. */
   onGenerate: () => void
@@ -23,7 +25,7 @@ interface ShopTabProps {
   soldLogNote: string
 }
 
-export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLogNote }: ShopTabProps) {
+export function ShopTab({ ctl, db, noItemList, prefs, onGenerate, onSave, soldLogNote }: ShopTabProps) {
   const { state } = ctl
   const { settings, items } = state
   const [sort, setSort] = useState<SortState>({ column: 'rarity', ascending: true })
@@ -42,11 +44,10 @@ export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLog
   const onSort = (column: SortColumn) =>
     setSort((s) => (s.column === column ? { column, ascending: !s.ascending } : { column, ascending: true }))
 
-  const emptyMessage = loadError
-    ? `⚠ ${loadError}`
-    : !db
-      ? 'Loading item database…'
-      : items.length === 0
+  const needsList = noItemList ? 'Import an item list to generate shops (⚙ App Settings → Item List).' : undefined
+  const emptyMessage = !db && !noItemList
+    ? 'Loading item database…'
+    : items.length === 0
         ? 'No items yet. Choose settings and press Generate.'
         : 'No items match the search.'
 
@@ -56,13 +57,13 @@ export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLog
 
       <main className="inventory">
         <div className="actionbar">
-          <button className="btn" disabled={!db} onClick={onGenerate} title="Generate a new shop inventory">
+          <button className="btn" disabled={!db} onClick={onGenerate} title={needsList ?? 'Generate a new shop inventory'}>
             ⚡ Generate Shop
           </button>
-          <button className="btn" disabled={!db || !items.length} onClick={ctl.reroll} title="Replace 10–30% of unlocked items">
+          <button className="btn" disabled={!db || !items.length} onClick={ctl.reroll} title={needsList ?? 'Replace 10–30% of unlocked items'}>
             ↻ Reroll (10–30%)
           </button>
-          <button className="btn" disabled={!db} onClick={() => setAddOpen(true)} title="Add any item from the database">
+          <button className="btn" disabled={!db} onClick={() => setAddOpen(true)} title={needsList ?? 'Add any item from the database'}>
             ＋ Add Item
           </button>
           <button className="btn btn--danger" disabled={!items.length} onClick={() => setConfirmClear(true)}>
@@ -113,6 +114,9 @@ export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLog
           />
         </div>
 
+        {noItemList && !items.length ? (
+          <ItemListWelcome />
+        ) : (
         <ItemTable
           items={visible}
           sort={sort}
@@ -127,6 +131,7 @@ export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLog
           showMarket={prefs.showMarketColumn}
           emptyMessage={emptyMessage}
         />
+        )}
 
         <div className="statusbar">
           <span className="statusbar__msg">{ctl.status}</span>

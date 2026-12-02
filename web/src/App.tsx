@@ -4,7 +4,8 @@ import { SettingsDialog } from './components/SettingsDialog.tsx'
 import { TabBar, type TabName } from './components/TabBar.tsx'
 import { TopBar } from './components/TopBar.tsx'
 import { useCloud } from './cloud/useCloud.ts'
-import { loadItems } from './data/items.ts'
+import { ItemListWelcome } from './components/ItemListImport.tsx'
+import { loadCatalog, onCatalogChange, type CatalogInfo } from './data/items.ts'
 import { createItemDb, type ItemDb } from './engine/index.ts'
 import {
   createCampaign,
@@ -36,7 +37,11 @@ const WORKING_COPY_KEY = 'draft'
 export default function App() {
   const [tab, setTab] = useState<TabName>('Shop')
   const [db, setDb] = useState<ItemDb | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  /** The item list: Shopwright has none of its own; users import one (data/items.ts). */
+  const [catalog, setCatalog] = useState<
+    { status: 'loading' } | { status: 'missing' } | { status: 'ready'; info: CatalogInfo | null; count: number }
+  >({ status: 'loading' })
+  const noItemList = catalog.status === 'missing'
   /** False until the working-shop copy has been restored (so it isn't overwritten first). */
   const [booted, setBooted] = useState(false)
   const [accountOpen, setAccountOpen] = useState<{ reason?: string } | null>(null)
@@ -55,9 +60,13 @@ export default function App() {
 
   // ── Startup: item database, preferences, working shop ────────────────────
   useEffect(() => {
-    loadItems()
-      .then((items) => setDb(createItemDb(items)))
-      .catch((err: unknown) => setLoadError(err instanceof Error ? err.message : String(err)))
+    const load = () =>
+      void loadCatalog().then((c) => {
+        setCatalog(c ? { status: 'ready', info: c.info, count: c.items.length } : { status: 'missing' })
+        setDb(c ? createItemDb(c.items) : null)
+      })
+    load()
+    const off = onCatalogChange(load)
 
     Promise.all([kvGet<unknown>(WORKING_COPY_KEY), readLocalPrefs()])
       .then(([raw, localPrefs]) => {
@@ -76,6 +85,7 @@ export default function App() {
         ctl.setStatus('⚠ Browser storage is unavailable — nothing will be kept between visits.')
       })
       .finally(() => setBooted(true))
+    return off
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -255,7 +265,7 @@ export default function App() {
         <ShopTab
           ctl={ctl}
           db={db}
-          loadError={loadError}
+          noItemList={noItemList}
           prefs={prefs}
           onGenerate={generate}
           onSave={() => void save().catch(() => {})}
@@ -269,6 +279,10 @@ export default function App() {
           onOpen={openShop}
           onSignIn={() => askSignIn('Sign in to save shops.')}
         />
+      ) : noItemList && (tab === 'Sell Item' || tab === 'Item Gallery') ? (
+        <div className="welcome-page">
+          <ItemListWelcome />
+        </div>
       ) : tab === 'Sell Item' ? (
         <SellTab db={db} ctl={ctl} prefs={prefs} signedIn={signedIn} onSignIn={() => askSignIn('Sign in to keep a transaction log.')} />
       ) : tab === 'Item Gallery' ? (
@@ -310,6 +324,8 @@ export default function App() {
           askSignIn('Sign in to keep your data in your account.')
         }}
         items={db?.all ?? null}
+        catalogInfo={catalog.status === 'ready' ? catalog.info : null}
+        catalogCount={catalog.status === 'ready' ? catalog.count : null}
       />
       <AccountDialog open={!!accountOpen} reason={accountOpen?.reason} cloud={cloud} onClose={() => setAccountOpen(null)} />
       <NewCampaignDialog

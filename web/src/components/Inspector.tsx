@@ -129,7 +129,7 @@ export function Inspector({ item, priceMod, onSetQuantity, onToggleLock, onRerol
 export function Description({ state }: { state: TextState }) {
   if (state.status === 'loading') return <div className="desc muted italic">Loading description…</div>
   if (state.status === 'unavailable') {
-    return <div className="desc muted italic">Item descriptions aren't included in the online version yet.</div>
+    return <div className="desc muted italic">No description — import an item list with a Text column to see descriptions here.</div>
   }
   const entry = state.entry
   if (!entry?.text && !entry?.table) return null

@@ -1,13 +1,25 @@
-// Cloudflare Workers config: serve the Vite build (dist/) as static assets.
-// "single-page-application" makes unknown paths (e.g. /shop/123) return index.html, so
-// the React app can handle its own routes instead of Cloudflare returning a 404.
-// Docs: https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+// Cloudflare Workers config.
+//  - assets: serve the Vite build (dist/). "single-page-application" makes unknown paths
+//    (e.g. /shop/123) return index.html, so the React app handles its own routes.
+//    Docs: https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+//  - main + triggers: a small Worker script (worker/index.ts) that passes requests to the
+//    assets and, once a day, pings Supabase so the Free-tier project doesn't pause.
 {
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "shopwright",
   "compatibility_date": "2026-11-01",
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  // Daily at 08:17 UTC.
+  "triggers": { "crons": ["17 8 * * *"] },
+  // Public values (the same ones built into the web app); the publishable key is meant to be
+  // public — Row Level Security protects the data.
+  "vars": {
+    "SUPABASE_URL": "https://ulkemcbnqrcdptgkulue.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_jRYaH_xOlX0HEVud4XDtpQ_5vUtqV05"
   }
 }

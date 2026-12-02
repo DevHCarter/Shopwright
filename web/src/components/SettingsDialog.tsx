@@ -8,6 +8,8 @@ import { HIDEABLE_TABS, type HideableTab, type Prefs } from '../state/prefs.ts'
 import { downloadFile, todayStamp } from '../data/download.ts'
 import { commitImport, isSqlite, loadSqlJs, readDesktopDb, readDesktopJson } from '../data/importDesktop.ts'
 import { exportAll } from '../storage/db.ts'
+import type { CatalogInfo } from '../data/items.ts'
+import { ItemListSettings } from './ItemListImport.tsx'
 import { Modal } from './Modal.tsx'
 
 interface SettingsDialogProps {
@@ -19,9 +21,13 @@ interface SettingsDialogProps {
   onSignIn: () => void
   /** The item database (the importer looks up item ids by name). */
   items: Item[] | null
+  /** The imported item list (null with the dev-only bundled files or none). */
+  catalogInfo: CatalogInfo | null
+  /** Number of items loaded (null = none). */
+  catalogCount: number | null
 }
 
-export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSignIn, items }: SettingsDialogProps) {
+export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSignIn, items, catalogInfo, catalogCount }: SettingsDialogProps) {
   const [races, setRaces] = useState(prefs.shopkeeperRaces.join('\n'))
   const [importMsg, setImportMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,7 +62,7 @@ export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSig
   }
 
   const importFile = async (file: File) => {
-    if (!items) return setImportMsg('The item database is still loading — try again in a moment.')
+    if (!items) return setImportMsg('Import your item list first (Item List, above) — the importer uses it to match up items.')
     setBusy(true)
     setImportMsg('Reading…')
     try {
@@ -93,6 +99,11 @@ export function SettingsDialog({ open, onClose, prefs, onChange, signedIn, onSig
       }
     >
       <div className="settings">
+        <section>
+          <h3 className="settings__h">Item List</h3>
+          <ItemListSettings info={catalogInfo} loaded={catalogCount} />
+        </section>
+
         <section>
           <h3 className="settings__h">Startup Defaults</h3>
           <p className="muted small">Used for a fresh shop when you open Shopwright with nothing in progress.</p>
