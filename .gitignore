@@ -24,3 +24,6 @@ env.local
 .idea/
 .DS_Store
 Thumbs.db
+
+# Personal to-do notes (not committed)
+/todo/

@@ -40,6 +40,13 @@
   --bad-bg: #3a1414;
   --bad-border: #5a2222;
 
+  /* shop.py: price modifier ≠ 100% and tag counts use orange; tag button states */
+  --warn: #ff9900;
+  --tag-inc-fg: #1eff00;
+  --tag-inc-bg: #0d1f0d;
+  --tag-exc-fg: #ff4444;
+  --tag-exc-bg: #1f0d0d;
+
   --r-mundane: #999999;
   --r-common: #c8c8c8;
   --r-uncommon: #1eff00;
@@ -82,6 +89,12 @@
   --bad-fg: #8b1a1a;
   --bad-bg: #f3d6d6;
   --bad-border: #c98a8a;
+
+  --warn: #b35f00;
+  --tag-inc-fg: #1a7a1a;
+  --tag-inc-bg: #c8f0c8;
+  --tag-exc-fg: #991111;
+  --tag-exc-bg: #f0c8c8;
 
   --r-mundane: #a0a0a0;
   --r-common: #515151;
@@ -228,9 +241,43 @@ body {
   outline-offset: 0;
 }
 
+/* Range sliders: flat track with a hard-edged square thumb */
 input[type='range'] {
-  accent-color: var(--accent);
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 18px;
+  cursor: pointer;
 }
+input[type='range']::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--sel);
+  box-shadow: inset 2px 2px 0 var(--bevel-lo);
+}
+input[type='range']::-moz-range-track {
+  height: 8px;
+  background: var(--sel);
+  box-shadow: inset 2px 2px 0 var(--bevel-lo);
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 18px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: inset -2px -2px 0 var(--btn-bevel-lo), inset 2px 2px 0 var(--btn-bevel-hi);
+}
+input[type='range']::-moz-range-thumb {
+  width: 12px;
+  height: 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: inset -2px -2px 0 var(--btn-bevel-lo), inset 2px 2px 0 var(--btn-bevel-hi);
+}
+input[type='range']:disabled { cursor: default; }
 input[type='checkbox'] {
   accent-color: var(--accent);
 }

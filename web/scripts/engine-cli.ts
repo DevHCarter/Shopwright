@@ -26,6 +26,7 @@ import {
   type ShopItem,
   type ShopSettings,
 } from '../src/engine/index.ts'
+import { setSliderValue } from '../src/state/shop.ts'
 
 interface Scenario {
   id: string
@@ -61,6 +62,10 @@ if (job.mode === 'exact') {
     tables: (job.tables as string[]).map((t) => parsePipeTable(t)),
     // Stackability weight for every item, in items.json (= CSV) order
     weights: loadItems().map((i) => getItemWeight(i)),
+    // Rarity slider rebalancing (shop.py ShopApp._on_slider)
+    sliders: (job.sliders as [Record<string, number>, string, number][]).map(([w, r, v]) =>
+      setSliderValue(w as never, r as never, v),
+    ),
   }
   writeFileSync(outPath, JSON.stringify(out))
 } else if (job.mode === 'sim') {

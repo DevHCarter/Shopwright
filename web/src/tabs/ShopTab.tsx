@@ -1,130 +1,70 @@
-import { useState } from 'react'
-import { Icon } from '../components/Icon'
-import {
-  CITY_SIZES,
-  SHOP_TYPES,
-  WEALTH_DEFAULTS,
-  WEALTHS,
-  rarityClass,
-  type CitySize,
-  type ShopType,
-  type Wealth,
-  type WeightedRarity,
-} from '../engine/constants'
+import { useMemo, useState } from 'react'
+import { AddItemDialog } from '../components/AddItemDialog.tsx'
+import { ContextMenu } from '../components/ContextMenu.tsx'
+import { ConfirmDialog, MarkSoldDialog } from '../components/Dialogs.tsx'
+import { Icon } from '../components/Icon.tsx'
+import { Inspector } from '../components/Inspector.tsx'
+import { ItemTable } from '../components/ItemTable.tsx'
+import { StockSettings } from '../components/StockSettings.tsx'
+import type { ItemDb } from '../engine/index.ts'
+import { filterItems, sortItems, type SortColumn, type SortState } from '../state/shop.ts'
+import type { Prefs, ShopController } from '../state/useShopController.ts'
 
 interface ShopTabProps {
-  /** Number of items in the database, or null while loading. */
-  itemCount: number | null
+  ctl: ShopController
+  db: ItemDb | null
   loadError: string | null
+  prefs: Prefs
+  /** Generate, asking to save the current shop first if it isn't saved. */
+  onGenerate: () => void
+  onSave: () => void
+  /** Note in the Mark as Sold dialog about where the sale is recorded. */
+  soldLogNote: string
 }
 
-/**
- * Phase 1 shell: layout from the approved mockup. Settings hold local state so the
- * controls respond, but Generate/Reroll/etc. are wired up in Phases 2–3.
- */
-export function ShopTab({ itemCount, loadError }: ShopTabProps) {
-  const [shopType, setShopType] = useState<ShopType>('Magic')
-  const [citySize, setCitySize] = useState<CitySize>('Town')
-  const [wealth, setWealth] = useState<Wealth>('Average')
-  const [excludeHomebrew, setExcludeHomebrew] = useState(false)
-  const [priceMod, setPriceMod] = useState(100)
+export function ShopTab({ ctl, db, loadError, prefs, onGenerate, onSave, soldLogNote }: ShopTabProps) {
+  const { state } = ctl
+  const { settings, items } = state
+  const [sort, setSort] = useState<SortState>({ column: 'rarity', ascending: true })
+  const [query, setQuery] = useState('')
+  const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [soldName, setSoldName] = useState<string | null>(null)
 
-  const weights = WEALTH_DEFAULTS[wealth]
-  const weightEntries = Object.entries(weights) as [WeightedRarity, number][]
+  const visible = useMemo(() => sortItems(filterItems(items, query), sort), [items, query, sort])
+  const inShop = useMemo(() => new Set(items.map((i) => i.name)), [items])
+  const lockedCount = items.filter((i) => i.locked).length
+  const soldItem = items.find((i) => i.name === soldName) ?? null
+  const menuItem = menu ? items.find((i) => i.name === menu.name) : undefined
+
+  const onSort = (column: SortColumn) =>
+    setSort((s) => (s.column === column ? { column, ascending: !s.ascending } : { column, ascending: true }))
+
+  const emptyMessage = loadError
+    ? `⚠ ${loadError}`
+    : !db
+      ? 'Loading item database…'
+      : items.length === 0
+        ? 'No items yet. Choose settings and press Generate.'
+        : 'No items match the search.'
 
   return (
     <div className="shop-layout">
-      {/* ── Left: Stock Settings ─────────────────────────────────────────── */}
-      <aside className="panel px sidebar">
-        <h2 className="panel__title">Stock Settings</h2>
+      <StockSettings ctl={ctl} />
 
-        <div className="setting">
-          <label htmlFor="shop-type" className="setting__label">
-            Shop Type
-          </label>
-          <select
-            id="shop-type"
-            className="field"
-            value={shopType}
-            onChange={(e) => setShopType(e.target.value as ShopType)}
-          >
-            {SHOP_TYPES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="setting">
-          <div className="setting__label">City Size</div>
-          <div className="seg seg--2">
-            {CITY_SIZES.map((s) => (
-              <button key={s} aria-pressed={s === citySize} onClick={() => setCitySize(s)}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="setting">
-          <div className="setting__label">Wealth</div>
-          <div className="seg seg--3">
-            {WEALTHS.map((w) => (
-              <button key={w} aria-pressed={w === wealth} onClick={() => setWealth(w)}>
-                {w}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="setting">
-          <div className="setting__label">Rarity Mix</div>
-          <div className="rarity-bar" role="img" aria-label="Rarity mix">
-            {weightEntries
-              .filter(([, pct]) => pct > 0)
-              .map(([rarity, pct]) => (
-                <div
-                  key={rarity}
-                  className={rarityClass(rarity)}
-                  style={{ width: `${pct}%` }}
-                  title={`${rarity}: ${pct}%`}
-                />
-              ))}
-          </div>
-          <div className="muted small">
-            {weightEntries.map(([, pct]) => pct).join(' · ')} — sliders in Phase 3
-          </div>
-        </div>
-
-        <div className="setting">
-          <div className="setting__label">Tags</div>
-          <div className="chips">
-            <span className="chip muted">No tag filters</span>
-          </div>
-        </div>
-
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={excludeHomebrew}
-            onChange={(e) => setExcludeHomebrew(e.target.checked)}
-          />
-          Exclude homebrew
-        </label>
-      </aside>
-
-      {/* ── Center: inventory ────────────────────────────────────────────── */}
       <main className="inventory">
         <div className="actionbar">
-          <button className="btn" disabled title="Ctrl+G — coming in Phase 3">
+          <button className="btn" disabled={!db} onClick={onGenerate} title="Generate a new shop inventory">
             ⚡ Generate Shop
           </button>
-          <button className="btn" disabled title="Ctrl+R — coming in Phase 3">
+          <button className="btn" disabled={!db || !items.length} onClick={ctl.reroll} title="Replace 10–30% of unlocked items">
             ↻ Reroll (10–30%)
           </button>
-          <button className="btn" disabled>
+          <button className="btn" disabled={!db} onClick={() => setAddOpen(true)} title="Add any item from the database">
             ＋ Add Item
           </button>
-          <button className="btn btn--danger" disabled>
+          <button className="btn btn--danger" disabled={!items.length} onClick={() => setConfirmClear(true)}>
             ✖ Clear
           </button>
           <div className="actionbar__divider" />
@@ -135,59 +75,111 @@ export function ShopTab({ itemCount, loadError }: ShopTabProps) {
               type="range"
               min={50}
               max={125}
-              step={5}
-              value={priceMod}
-              onChange={(e) => setPriceMod(Number(e.target.value))}
+              value={state.priceMod}
+              onChange={(e) => ctl.dispatch({ type: 'setPriceMod', value: Number(e.target.value) })}
             />
-            <span className="accent bold">{priceMod}%</span>
+            <button
+              className={'price-mod-label ' + (state.priceMod === 100 ? 'accent' : 'warn')}
+              title="Click to reset to 100%"
+              onClick={() => ctl.dispatch({ type: 'setPriceMod', value: 100 })}
+            >
+              {state.priceMod}%
+            </button>
           </div>
           <div className="actionbar__spacer" />
-          <button className="btn btn--secondary" disabled title="Phase 7">
+          {state.savedShopId ? (
+            <button className="btn btn--secondary" disabled title="This shop is saved; changes save automatically">
+              ✔ Saved
+            </button>
+          ) : (
+            <button className="btn btn--secondary" disabled={!items.length} onClick={onSave} title="Save this shop to your account">
+              💾 Save
+            </button>
+          )}
+          <button className="btn btn--secondary" disabled title="Player share links arrive in Phase 7">
             <Icon name="share" size={14} /> Share with players
           </button>
         </div>
 
-        <div className="table-wrap px">
-          <table className="item-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th className="c">Rarity</th>
-                <th className="c">Cost</th>
-                <th className="c">DMG Price Range</th>
-                <th className="c">Qty</th>
-                <th className="c">Lock</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={6} className="item-table__empty">
-                  No items yet. Choose settings and press Generate.
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div className="table-tools">
+          <input
+            className="field table-tools__search"
+            type="search"
+            placeholder="Filter by name, rarity or type…"
+            aria-label="Filter items"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
 
+        <ItemTable
+          items={visible}
+          sort={sort}
+          onSort={onSort}
+          selectedName={ctl.selectedName}
+          onSelect={ctl.select}
+          onToggleLock={ctl.toggleLock}
+          onContextMenu={(name, x, y) => setMenu({ name, x, y })}
+          priceMod={state.priceMod}
+          showStapleIndicators={prefs.showStapleIndicators}
+          emptyMessage={emptyMessage}
+        />
+
         <div className="statusbar">
+          <span className="statusbar__msg">{ctl.status}</span>
           <span>
-            0 items · {shopType} · {citySize} · {wealth}
+            {items.length} item{items.length === 1 ? '' : 's'} · {lockedCount} locked · {settings.shopType} · {settings.citySize} · {settings.wealth}
+            {query && ` · showing ${visible.length}`}
           </span>
-          <span className="muted italic">
-            {loadError
-              ? `⚠ ${loadError}`
-              : itemCount === null
-                ? 'Loading item database…'
-                : `${itemCount.toLocaleString()} items in database`}
-          </span>
+        </div>
+        <div className="legend muted italic small">
+          ✦ staple · ✧ semi-staple · ◆ locked — double-click to lock · right-click for more · ↑↓ to move
         </div>
       </main>
 
-      {/* ── Right: inspector ─────────────────────────────────────────────── */}
-      <aside className="panel px inspector">
-        <h2 className="panel__title">Item Details</h2>
-        <p className="muted italic">Select an item in the table to see its details here.</p>
-      </aside>
+      <Inspector
+        item={ctl.selected}
+        priceMod={state.priceMod}
+        onSetQuantity={ctl.setQuantity}
+        onToggleLock={ctl.toggleLock}
+        onReroll={ctl.rerollItem}
+        onMarkSold={setSoldName}
+      />
+
+      {menu && menuItem && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          entries={[
+            { label: '↻  Reroll this item', onSelect: () => ctl.rerollItem(menu.name), disabled: menuItem.locked },
+            { label: menuItem.locked ? '◇  Unlock' : '◆  Lock', onSelect: () => ctl.toggleLock(menu.name) },
+            'separator',
+            { label: '💰  Mark as sold…', onSelect: () => setSoldName(menu.name) },
+            { label: '✖  Remove from shop', onSelect: () => ctl.removeItem(menu.name), danger: true },
+          ]}
+        />
+      )}
+
+      {db && (
+        <AddItemDialog open={addOpen} onClose={() => setAddOpen(false)} allItems={db.all} inShop={inShop} onAdd={ctl.addItem} />
+      )}
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear Shop"
+        message={`Clear all ${items.length} items, including locked ones?`}
+        confirmLabel="✖ Clear"
+        danger
+        onConfirm={ctl.clear}
+        onClose={() => setConfirmClear(false)}
+      />
+      <MarkSoldDialog
+        item={soldItem}
+        priceMod={state.priceMod}
+        logNote={soldLogNote}
+        onConfirm={(qty, price) => soldName && ctl.markSold(soldName, qty, price)}
+        onClose={() => setSoldName(null)}
+      />
     </div>
   )
 }

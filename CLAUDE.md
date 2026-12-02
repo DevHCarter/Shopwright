@@ -133,10 +133,9 @@ permanently and save themselves; the user never manages files, drafts or save sl
 - Deleting is now permanent everywhere → shops/campaigns/log entries go to a **Trash** with restore
   instead of only an "are you sure" box.
 
-**Keyboard shortcuts** — don't hijack browser shortcuts (Ctrl+R reloads the page, Ctrl+G is
-find-next, Ctrl+S saves the web page). Default: plain **G** = generate, **R** = reroll,
-**Space** = lock selected item — only when focus is not in a text box. (User hasn't confirmed;
-ask before finalizing if it comes up.)
+**Keyboard shortcuts** — none for now (user decision, Dec 2026). Never hijack browser
+shortcuts (Ctrl+R reloads the page, Ctrl+G is find-next, Ctrl+S saves the web page). Arrow keys
+still move the selection inside the item table (plain list navigation).
 
 **Supabase free-tier caveat:** projects pause after 7 days with no activity (data is kept, sync
 stops until restored in the dashboard). Fine during development; before other people rely on it,
@@ -154,11 +153,15 @@ add a scheduled keep-alive or move to a paid plan.
       context menu, IndexedDB saves, draft autosave. Milestone: usable core app.
 - [x] **Deploy pipeline (done early):** GitHub → Cloudflare Workers Builds, live behind
       Cloudflare Access (private). Text-free `items.json` committed; item-text stripped from builds.
-- [ ] **4. Accounts + cloud saving:** Supabase schema (campaigns, towns, shops, transactions,
+- [x] **4. Accounts + cloud saving:** Supabase schema (campaigns, towns, shops, transactions,
       settings — UUIDs, `updated_at`, soft-delete for Trash) + RLS + sign-in (consider Discord).
       Rework Phase 3 saving into the Web app model above: Save action, autosave of saved shops,
       Generate popup, silent working-shop copy, local cache + sync, per-campaign session #.
-      Shortcuts per the section above.
+      No keyboard shortcuts. *Built Dec 2026. User setup still needed: run
+      `supabase/migrations/*.sql` in the Supabase SQL editor; set Auth → URL Configuration
+      (Site URL + redirect URLs for localhost:5173 and the deployed domain); add
+      `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` as Cloudflare build variables;
+      Discord provider optional (its button appears automatically once enabled).*
 - [ ] **5. Remaining tabs:** Campaigns & Saves (folders, Unsorted, move, Trash), Gallery
       (virtualized), Sell, Shopkeeper, Shop Info, Transaction Log (per campaign, CSV export),
       App Settings (synced, instant). "Import from desktop Shopwright" (`shops.db` + old JSON)
@@ -186,15 +189,23 @@ add a scheduled keep-alive or move to a paid plan.
   precomputes this as `item.sentient`, so items.json alone is enough to generate shops.
 
 - App state: `web/src/state/shop.ts` (ShopState, reducer, slider rebalancing = shop.py
-  `_on_slider`, exact-checked by validate_engine.py) + `useShopController.ts` (all Shop-tab
-  actions; randomness lives here, never in the reducer). `App.tsx` does startup, draft
-  autosave (IndexedDB key `draft`, 300 ms debounce), prefs (key `prefs`), shortcuts, saving.
-- Storage: `web/src/storage/db.ts` (IndexedDB via `idb`): stores kv, campaigns, towns, shops,
-  transactions — UUID ids + ISO timestamps for Phase 6 sync. Phase 3 writes saves and
-  transactions; the Phase 4 Saves / Transaction Log tabs read them.
-- Saving (Phase 3 as built — being replaced in Phase 4, see "Web app model"): Save dialog with
-  campaign/town, Ctrl+S quick-save, Generate/Clear unlink the save, unsaved-changes chip via
-  `fingerprint(state)`, Welcome Back prompt from the IndexedDB `draft` key.
+  `_on_slider`, exact-checked by validate_engine.py; `fingerprint()` is key-order-stable) +
+  `useShopController.ts` (all Shop-tab actions; randomness lives here, never in the reducer) +
+  `usePrefs.ts` (local copy, synced `settings` record when signed in). `App.tsx`: startup,
+  silent working-shop copy (IndexedDB kv `draft`, 300 ms), saved-shop autosave (800 ms) and
+  reconcile with newer cloud versions, Generate/Open "Save this shop?" guard.
+- Storage: `web/src/storage/db.ts` (IndexedDB v2 via `idb`) = local cache of the signed-in
+  user's records (campaigns, towns, shops, transactions, settings) + `outbox` of unsent edits
+  + kv. Records: UUID, `updatedAt` (client, newest wins), `deletedAt` (Trash). Cache is wiped
+  on sign-out / account switch (kv `cacheOwner`). v1 Phase 3 stores were dropped on upgrade.
+- Cloud: `web/src/cloud/` — `client.ts` (Supabase client from env; magic-link email + Discord
+  OAuth), `remote.ts` (record↔row mapping, SupabaseRemote, FakeRemote), `sync.ts` (pull by
+  server `synced_at` cursor with 5 s overlap, then push outbox; status idle/syncing/offline/
+  error), `useCloud.ts` (auth, engine lifecycle, campaign/shop lists). Schema + RLS:
+  `supabase/migrations/20261201000000_init.sql`; trigger ignores updates older than the row.
+- Dev-only fake cloud: in `npm run dev`, localStorage `shopwright:fakeCloud` = `1` swaps
+  Supabase for an in-browser fake with instant sign-in (`window.__fakeRemote.offline` to
+  simulate offline). Browser tests use it; production builds never enable it.
 - Deployed builds have no item-text.json; the inspector says descriptions aren't included.
 - Testing in a real browser: playwright-core + the installed Edge (`channel: 'msedge'`),
   installed in the scratchpad, not the project.

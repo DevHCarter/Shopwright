@@ -223,6 +223,19 @@ def run_node(job: dict) -> dict:
 # ══════════════════════════════════════════════════════════════════════════════
 #  Exact checks
 # ══════════════════════════════════════════════════════════════════════════════
+def py_slider(start: dict, rarity: str, value: int) -> dict:
+    """Run the real ShopApp._on_slider on a stand-in app; return the resulting weights."""
+    app = SimpleNamespace(
+        rarity_sliders={k: Var(v) for k, v in start.items()},
+        slider_labels={k: Var("") for k in start},
+        total_pct_var=Var(""),
+        colors={"accent": ""},
+    )
+    S.ShopApp._on_slider(app, rarity, str(value))
+    return {k: v.get() for k, v in app.rarity_sliders.items()}
+
+
+
 def exact_checks() -> bool:
     items = json.loads((DATA / "items.json").read_text(encoding="utf-8"))
     texts = json.loads((DATA / "item-text.json").read_text(encoding="utf-8"))
@@ -238,6 +251,13 @@ def exact_checks() -> bool:
                  + [round(r.uniform(0, 100_000), r.randint(0, 4)) for _ in range(3000)])
     tables = [t["table"] for t in texts.values() if "table" in t]
 
+    # Random slider moves from random starting mixes (sums from 0 to well over 100)
+    rarities = ["common", "uncommon", "rare", "very rare", "legendary", "artifact"]
+    sliders = []
+    for _ in range(4000):
+        start = {k: r.choice([0, 0, r.randint(0, 100), r.randint(0, 30)]) for k in rarities}
+        sliders.append([start, r.choice(rarities), r.randint(0, 100)])
+
     py = {
         "parse": [S.parse_given_cost(c) for c in costs],
         "format": [S.format_currency(v) for v in gp_values],
@@ -246,11 +266,13 @@ def exact_checks() -> bool:
         # Stackability weight per item (drives quantity); ALL_ITEMS_FLAT is in CSV order
         "weights": [S._get_item_weight(r, {t.strip() for t in r.get("Tags", "").split(",") if t.strip()})
                     for r in S.ALL_ITEMS_FLAT],
+        "sliders": [py_slider(start, rar, val) for start, rar, val in sliders],
     }
-    ts = run_node({"mode": "exact", "costs": costs, "mods": mods, "gpValues": gp_values, "tables": tables})
+    ts = run_node({"mode": "exact", "costs": costs, "mods": mods, "gpValues": gp_values, "tables": tables,
+                   "sliders": sliders})
 
     inputs = {"parse": costs, "format": gp_values, "priceMod": costs, "tables": tables,
-              "weights": [r["Name"] for r in S.ALL_ITEMS_FLAT]}
+              "weights": [r["Name"] for r in S.ALL_ITEMS_FLAT], "sliders": sliders}
     ok = True
     for key in py:
         bad = [(i, a, b) for i, (a, b) in enumerate(zip(py[key], ts[key])) if a != b]
