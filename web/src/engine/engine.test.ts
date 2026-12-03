@@ -1,6 +1,6 @@
 // Unit tests for the engine (run: npm test). These use a tiny synthetic item list so they
-// don't need the generated data files. Statistical comparison against shop.py lives in
-// scripts/validate_engine.py.
+// don't need the generated data files. (The port was also checked statistically against the
+// original Python app before it was removed from the repo.)
 
 import { describe, expect, it } from 'vitest'
 import {

@@ -23,7 +23,7 @@ function shopItem(name: string, over: Partial<ShopItem> = {}): ShopItem {
   }
 }
 
-describe('setSliderValue (shop.py _on_slider; exact match checked by validate_engine.py)', () => {
+describe('setSliderValue (shop.py _on_slider)', () => {
   it('takes the excess from other sliders proportionally', () => {
     const w = setSliderValue({ ...WEALTH_DEFAULTS.Average }, 'legendary', 21)
     expect(weightTotal(w)).toBe(100)

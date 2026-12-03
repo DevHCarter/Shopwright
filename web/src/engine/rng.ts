@@ -3,7 +3,7 @@
 // shop.py uses Python's global `random` module. Here every engine function takes an `Rng`
 // explicitly, so a shop can be reproduced from its seed (handy for tests, bug reports and
 // share links). The sequence differs from Python's Mersenne Twister — we validate that the
-// *distributions* match, not the exact numbers (see scripts/validate_engine.py).
+// *distributions* match, not the exact numbers (checked when the engine was ported).
 
 export interface Rng {
   /** Float in [0, 1). Python: random.random() */
