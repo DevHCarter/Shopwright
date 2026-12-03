@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CloudUser } from '../cloud/client.ts'
 import { getRecord, kvGet, kvSet, laterThan, nowIso, putLocal } from '../storage/db.ts'
+import { SETTINGS_DATA_VERSION, upgrade, versionOf } from '../storage/versions.ts'
 import { DEFAULT_PREFS, sanitizePrefs, type Prefs } from './prefs.ts'
 
 const PREFS_KEY = 'prefs'
@@ -19,7 +20,7 @@ function applyTheme(theme: 'dark' | 'light') {
 
 /** Read the browser's copy directly (startup needs the defaults before React state settles). */
 export async function readLocalPrefs(): Promise<Prefs> {
-  return sanitizePrefs(await kvGet<unknown>(PREFS_KEY).catch(() => undefined))
+  return sanitizePrefs(upgrade('settings', await kvGet<unknown>(PREFS_KEY).catch(() => undefined)).doc)
 }
 
 export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, (patch: Partial<Prefs>) => void] {
@@ -35,7 +36,7 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
   }, [])
 
   useEffect(() => {
-    if (loaded.current) void kvSet(PREFS_KEY, prefs).catch(() => {})
+    if (loaded.current) void kvSet(PREFS_KEY, { ...prefs, v: SETTINGS_DATA_VERSION }).catch(() => {})
   }, [prefs])
 
   // Theme: apply it, follow the device setting for 'system', and remember it for the next
@@ -62,10 +63,11 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
     }
     void getRecord('settings', user.id).then((rec) => {
       if (!rec) return
-      const json = JSON.stringify(rec.data)
+      const next = sanitizePrefs(upgrade('settings', rec.data).doc)
+      const json = JSON.stringify(next)
       if (json === lastAccountJson.current) return
       lastAccountJson.current = json
-      setPrefs(sanitizePrefs(rec.data))
+      setPrefs(next)
     })
   }, [user, cacheVersion])
 
@@ -75,16 +77,21 @@ export function usePrefs(user: CloudUser | null, cacheVersion: number): [Prefs, 
         const next = sanitizePrefs({ ...p, ...patch })
         if (user) {
           lastAccountJson.current = JSON.stringify(next)
-          void getRecord('settings', user.id).then((rec) =>
-            putLocal('settings', {
-              id: user.id,
-              data: { ...next },
-              createdAt: rec?.createdAt ?? nowIso(),
-              updatedAt: laterThan(rec?.updatedAt),
-              deletedAt: null,
-              purgedAt: null,
-            }),
-          )
+          void getRecord('settings', user.id)
+            .then((rec) =>
+              putLocal('settings', {
+                id: user.id,
+                // Keep settings this build doesn't know (saved by a newer build) as they are.
+                // If the stored copy is newer than this build, putLocal refuses the write and the
+                // app asks for a reload; the change still applies in this tab.
+                data: { ...rec?.data, ...next, v: Math.max(versionOf(rec?.data), SETTINGS_DATA_VERSION) },
+                createdAt: rec?.createdAt ?? nowIso(),
+                updatedAt: laterThan(rec?.updatedAt),
+                deletedAt: null,
+                purgedAt: null,
+              }),
+            )
+            .catch(() => {})
         }
         return next
       })

@@ -193,6 +193,20 @@ npm run build      # typecheck + production build
 Copy `web/.env.example` to `web/.env.local` and add your Supabase project URL and publishable key
 to enable accounts locally.
 
+### Changing stored data or the database
+
+Saved data outlives the code that wrote it, and an open tab can keep running an older build after
+a deploy, so everything stored is versioned (`web/src/storage/versions.ts` explains the rules):
+
+- **Shop contents / settings** (`shops.data`, `settings.data`, plus the local working shop and item
+  list): bump the version in `versions.ts` and add an upgrade step from the previous version.
+  Older copies are upgraded when read; fields a build doesn't know are kept, not dropped.
+- **Local database layout** (IndexedDB): bump `DB_VERSION` in `storage/db.ts` and add an
+  `if (oldVersion < N)` step.
+- **Cloud database:** add a migration in `supabase/migrations/` that also raises
+  `public.schema_version()`, raise `REQUIRED_SCHEMA_VERSION` to match, and **run the migration
+  before pushing the code**. Keep migrations additive so tabs still on the old build keep working.
+
 ## Roadmap and feedback
 
 - [x] Web app with cloud saves, offline support and installable app

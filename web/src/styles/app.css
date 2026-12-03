@@ -93,6 +93,21 @@
 }
 
 /* ── Tab bar ────────────────────────────────────────────────────────────── */
+/* "New version" / "reload to keep saving" strip under the top bar */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  background: var(--sel);
+  border-bottom: 2px solid var(--accent);
+  font-size: 10pt;
+  flex-shrink: 0;
+}
+.update-banner span { flex-grow: 1; }
+.update-banner--urgent { border-bottom-color: var(--danger); }
+.update-banner--urgent span { color: var(--warn); font-weight: bold; }
+
 .tabbar {
   background: var(--hdr);
   padding: 0 12px;

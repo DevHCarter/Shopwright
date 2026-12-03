@@ -12,6 +12,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { ShopSettings } from '../engine/generate.ts'
 import type { Shopkeeper } from '../engine/names.ts'
 import type { ShopItem } from '../engine/types.ts'
+import { OutdatedAppError, SETTINGS_DATA_VERSION, SHOP_DATA_VERSION, notifyUpdate, versionOf } from './versions.ts'
 
 /** Fields every synced record has. Timestamps are ISO strings. */
 export interface SyncFields {
@@ -47,6 +48,10 @@ export interface ShopRecord extends SyncFields {
   items: ShopItem[]
   notes: string
   shopkeeper: Shopkeeper | null
+  /** Version of the contents (shops.data `v`, see storage/versions.ts). Missing = current. */
+  dataVersion?: number
+  /** Fields in shops.data this build doesn't know (from a newer build): kept, written back as-is. */
+  extra?: Record<string, unknown>
 }
 
 export interface TransactionRecord extends SyncFields {
@@ -75,7 +80,7 @@ export const ACTION_LABELS: Record<TransactionAction, string> = {
   other: 'Other',
 }
 
-/** Account-wide app settings; one record per user, id = user id. */
+/** Account-wide app settings; one record per user, id = user id. `data.v` = its version. */
 export interface SettingsRecord extends SyncFields {
   data: Record<string, unknown>
 }
@@ -109,28 +114,45 @@ interface ShopwrightDB extends DBSchema {
 }
 
 const DB_NAME = 'shopwright'
-// v1 = Phase 3 browser-only saves (never deployed). v2 = local cache for cloud sync.
-const DB_VERSION = 2
+/**
+ * Layout version of the local database. To change it: bump this and add an
+ * `if (oldVersion < N)` step at the end of `upgrade` below. The browser runs every step the
+ * device hasn't had yet, in order, when the new build first opens the database.
+ *   v1 = Phase 3 browser-only saves (never deployed)
+ *   v2 = local cache for cloud sync (records, outbox, kv)
+ */
+export const DB_VERSION = 2
 
 let dbPromise: Promise<IDBPDatabase<ShopwrightDB>> | null = null
 
 export function getDb(): Promise<IDBPDatabase<ShopwrightDB>> {
   dbPromise ??= openDB<ShopwrightDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
+      // Each step runs once per device, oldest first. Steps must keep account data and the
+      // outbox (unsent edits): add or reshape stores, never just drop them.
       if (oldVersion < 1) db.createObjectStore('kv')
-      // Phase 3's local-only stores had a different shape and weren't tied to an account;
-      // drop them (the kv store with the working shop and preferences is kept).
-      for (const name of ['campaigns', 'towns', 'shops', 'transactions'] as const) {
-        if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name)
+      if (oldVersion < 2) {
+        // Phase 3's local-only stores had a different shape and weren't tied to an account;
+        // drop them (the kv store with the working shop and preferences is kept).
+        for (const name of ['campaigns', 'towns', 'shops', 'transactions'] as const) {
+          if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name)
+        }
+        for (const name of TABLES) db.createObjectStore(name, { keyPath: 'id' })
+        db.createObjectStore('outbox')
       }
-      for (const name of TABLES) db.createObjectStore(name, { keyPath: 'id' })
-      db.createObjectStore('outbox')
+      // if (oldVersion < 3) { … }
     },
     blocking() {
-      // Another tab is upgrading the database: let it, and reconnect on next use.
+      // A newer build in another tab is upgrading the database: let it, and reconnect on
+      // next use (which fails with VersionError below, prompting a reload).
       void dbPromise?.then((d) => d.close())
       dbPromise = null
     },
+  }).catch((e: unknown) => {
+    dbPromise = null
+    // The database is already at a newer version (a newer build ran in another tab).
+    if (e instanceof Error && e.name === 'VersionError') notifyUpdate('outdated')
+    throw e
   })
   return dbPromise
 }
@@ -187,8 +209,28 @@ export async function listRecords<T extends TableName>(table: T, opts: { include
   return opts.includeDeleted ? all : all.filter((r) => !r.deletedAt)
 }
 
+/**
+ * Contents written by a newer build than this one must not be overwritten here (this build
+ * might drop or misread fields it doesn't know). Metadata-only changes are fine: name, folder,
+ * Trash and the like live outside the versioned contents, which are written back untouched.
+ */
+function assertWritable(table: TableName, record: unknown): void {
+  let tooNew = false
+  if (table === 'shops') tooNew = ((record as ShopRecord).dataVersion ?? SHOP_DATA_VERSION) > SHOP_DATA_VERSION
+  if (table === 'settings') tooNew = versionOf((record as SettingsRecord).data) > SETTINGS_DATA_VERSION
+  if (tooNew) {
+    notifyUpdate('outdated')
+    throw new OutdatedAppError(table === 'shops' ? 'This shop' : 'Your settings')
+  }
+}
+
 /** Write a record changed on this device and queue it for upload. */
 export async function putLocal<T extends TableName>(table: T, record: TableRecords[T]): Promise<void> {
+  assertWritable(table, record)
+  await writeLocal(table, record)
+}
+
+async function writeLocal<T extends TableName>(table: T, record: TableRecords[T]): Promise<void> {
   const db = await getDb()
   const tx = db.transaction([table, 'outbox'], 'readwrite')
   await tx.objectStore(table).put(record as never)
@@ -196,6 +238,9 @@ export async function putLocal<T extends TableName>(table: T, record: TableRecor
   await tx.done
   emitDataChange([table], 'local')
 }
+
+/** Fields outside a record's versioned contents (see assertWritable). */
+const METADATA_FIELDS = new Set(['name', 'campaignId', 'townId', 'sessionNumber', 'deletedAt', 'purgedAt', 'updatedAt'])
 
 /** Change some fields of a record (bumping updatedAt) and queue it for upload. */
 export async function patchLocal<T extends TableName>(
@@ -206,7 +251,10 @@ export async function patchLocal<T extends TableName>(
   const cur = await getRecord(table, id)
   if (!cur) return undefined
   const next = { ...cur, ...patch, updatedAt: laterThan(cur.updatedAt) } as TableRecords[T]
-  await putLocal(table, next)
+  // "Delete forever" wipes the contents whatever their version, so it's allowed too.
+  const purging = !!(patch as { purgedAt?: string | null }).purgedAt
+  if (purging || Object.keys(patch).every((k) => METADATA_FIELDS.has(k))) await writeLocal(table, next)
+  else await putLocal(table, next)
   return next
 }
 
@@ -369,7 +417,7 @@ export async function purge(table: TrashTable, id: string): Promise<void> {
   if (!rec || rec.purgedAt) return
   const ts = nowIso()
   const wipe: Record<string, unknown> = { deletedAt: rec.deletedAt ?? ts, purgedAt: ts }
-  if (table === 'shops') Object.assign(wipe, { items: [], notes: '', shopkeeper: null })
+  if (table === 'shops') Object.assign(wipe, { items: [], notes: '', shopkeeper: null, extra: undefined })
   await patchLocal(table, id, wipe as never)
   if (table === 'campaigns' || table === 'towns') {
     // Everything that went to the Trash with it goes too.

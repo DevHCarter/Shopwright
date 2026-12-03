@@ -6,6 +6,7 @@
 
 import type { Item } from '../engine/types.ts'
 import { kvDelete, kvGet, kvSet } from '../storage/db.ts'
+import { CATALOG_VERSION, upgrade, versionOf } from '../storage/versions.ts'
 import { parseItemList } from './itemsCsv.ts'
 
 export type { Item }
@@ -21,6 +22,8 @@ export interface CatalogInfo {
   importedAt: string
   items: number
   descriptions: number
+  /** Format of the stored list (storage/versions.ts CATALOG_VERSION); missing = 0. */
+  v?: number
 }
 
 export interface Catalog {
@@ -65,7 +68,11 @@ function bundledAllowed(): boolean {
 /** The item list, or null if none has been imported yet. */
 export async function loadCatalog(): Promise<Catalog | null> {
   const items = await kvGet<Item[]>(K_ITEMS).catch(() => undefined)
-  if (items?.length) return { items, info: (await kvGet<CatalogInfo>(K_INFO).catch(() => undefined)) ?? null }
+  if (items?.length) {
+    const info = (await kvGet<CatalogInfo>(K_INFO).catch(() => undefined)) ?? null
+    if (info && versionOf(info) < CATALOG_VERSION) return upgradeStored(items, info)
+    return { items, info }
+  }
   if (bundledAllowed()) {
     try {
       return { items: await fetchJson<Item[]>('/data/items.json'), info: null }
@@ -74,6 +81,25 @@ export async function loadCatalog(): Promise<Catalog | null> {
     }
   }
   return null
+}
+
+/**
+ * Bring an item list stored by an older build up to this build's format, and save it back.
+ * The original CSV isn't kept, so steps convert the stored items/text directly. Only the parts
+ * a step actually replaced are rewritten (the list is several MB).
+ */
+async function upgradeStored(items: Item[], info: CatalogInfo): Promise<Catalog> {
+  const text = await kvGet<Record<string, ItemText>>(K_TEXT).catch(() => undefined)
+  const { doc } = upgrade('catalog', { v: versionOf(info), items, text, info })
+  const next = { items: doc.items as Item[], text: doc.text as Record<string, ItemText> | undefined, info: { ...(doc.info as CatalogInfo), v: CATALOG_VERSION } }
+  try {
+    if (next.items !== items) await kvSet(K_ITEMS, next.items)
+    if (next.text !== text && next.text) await kvSet(K_TEXT, next.text)
+    await kvSet(K_INFO, next.info)
+  } catch {
+    /* still usable this session; upgraded again next time */
+  }
+  return { items: next.items, info: next.info }
 }
 
 /** Descriptions/tables by item id. Rejects when there are none (callers show a note). */
@@ -95,6 +121,7 @@ export async function importItemList(file: File): Promise<{ info: CatalogInfo; w
     importedAt: new Date().toISOString(),
     items: parsed.items.length,
     descriptions: Object.keys(parsed.text).length,
+    v: CATALOG_VERSION,
   }
   await kvSet(K_ITEMS, parsed.items)
   await kvSet(K_TEXT, parsed.text)

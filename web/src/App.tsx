@@ -27,12 +27,15 @@ import { SellTab } from './tabs/SellTab.tsx'
 import { ShopInfoTab } from './tabs/ShopInfoTab.tsx'
 import { ShopTab } from './tabs/ShopTab.tsx'
 import { ShopkeeperTab } from './tabs/ShopkeeperTab.tsx'
+import { WORKING_COPY_VERSION, onUpdateNotice, upgrade } from './storage/versions.ts'
 
 /** Working-shop copy (survives a refresh) — written this long after the last change. */
 const WORKING_COPY_DELAY_MS = 300
 /** Saved shops autosave to the account this long after the last change. */
 const AUTOSAVE_DELAY_MS = 800
 const WORKING_COPY_KEY = 'draft'
+/** The working copy as stored: the shop state plus its version (storage/versions.ts). */
+const workingCopy = (s: unknown) => ({ ...(s as object), v: WORKING_COPY_VERSION })
 
 export default function App() {
   const [tab, setTab] = useState<TabName>('Shop')
@@ -48,6 +51,9 @@ export default function App() {
   const [newCampaignOpen, setNewCampaignOpen] = useState(false)
   const [saveFirst, setSaveFirst] = useState<{ action: string; then: () => void } | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  /** A newer build exists: 'available' = optional reload; 'outdated' = reload to keep saving. */
+  const [update, setUpdate] = useState<'available' | 'outdated' | null>(null)
+  useEffect(() => onUpdateNotice((r) => setUpdate((u) => (u === 'outdated' ? u : r))), [])
 
   const cloud = useCloud()
   const signedIn = !!cloud.user
@@ -71,7 +77,7 @@ export default function App() {
     Promise.all([kvGet<unknown>(WORKING_COPY_KEY), readLocalPrefs()])
       .then(([raw, localPrefs]) => {
         if (raw) {
-          const s = sanitizeState(raw)
+          const s = sanitizeState(upgrade('working', raw).doc)
           dispatch({ type: 'restore', state: s })
           if (s.items.length) ctl.setStatus(`Reopened '${s.name.trim() || 'Unnamed Shop'}' (${s.items.length} items).`)
         } else {
@@ -92,12 +98,12 @@ export default function App() {
   // ── Silent working-shop copy (survives a page refresh) ────────────────────
   useEffect(() => {
     if (!booted) return
-    const t = setTimeout(() => void kvSet(WORKING_COPY_KEY, state).catch(() => {}), WORKING_COPY_DELAY_MS)
+    const t = setTimeout(() => void kvSet(WORKING_COPY_KEY, workingCopy(state)).catch(() => {}), WORKING_COPY_DELAY_MS)
     return () => clearTimeout(t)
   }, [state, booted])
   useEffect(() => {
     if (!booted) return
-    const flush = () => void kvSet(WORKING_COPY_KEY, latest.current).catch(() => {})
+    const flush = () => void kvSet(WORKING_COPY_KEY, workingCopy(latest.current)).catch(() => {})
     window.addEventListener('pagehide', flush)
     return () => window.removeEventListener('pagehide', flush)
   }, [booted])
@@ -175,7 +181,13 @@ export default function App() {
       // Merge in case the record changed elsewhere and that hasn't reached the open shop yet.
       const merged = mergeContent(lastWritten.current.base, mine, shopContent(stateFromRecord(rec)))
       const updatedAt = laterThan(rec.updatedAt)
-      await putLocal('shops', { ...rec, ...merged, updatedAt })
+      try {
+        await putLocal('shops', { ...rec, ...merged, updatedAt })
+      } catch (e) {
+        // Saved by a newer build (the update banner is showing): keep the edit on screen only.
+        ctl.setStatus(`⚠ ${e instanceof Error ? e.message : String(e)}`)
+        return
+      }
       lastWritten.current = { id, base: merged }
       if (changedFields(mine, merged).length) dispatch({ type: 'restore', state: { ...state, ...merged, savedAt: updatedAt } })
       else dispatch({ type: 'markSaved', shopId: id, savedAt: updatedAt })
@@ -260,6 +272,23 @@ export default function App() {
         onAccount={() => setAccountOpen({})}
         onSettings={() => setSettingsOpen(true)}
       />
+      {update && (
+        <div className={`update-banner${update === 'outdated' ? ' update-banner--urgent' : ''}`} role="status">
+          <span>
+            {update === 'outdated'
+              ? 'This tab is running an older version of Shopwright than your saved data. Changes here can’t be saved until you reload.'
+              : 'A new version of Shopwright is ready.'}
+          </span>
+          <button type="button" className="btn btn--sm" onClick={() => window.location.reload()}>
+            Reload
+          </button>
+          {update === 'available' && (
+            <button type="button" className="btn btn--secondary btn--sm" onClick={() => setUpdate(null)}>
+              Later
+            </button>
+          )}
+        </div>
+      )}
       <TabBar active={tab} onSelect={setTab} hidden={prefs.hiddenTabs} />
       {tab === 'Shop' || (prefs.hiddenTabs as string[]).includes(tab) ? (
         <ShopTab

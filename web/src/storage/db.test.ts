@@ -117,9 +117,9 @@ describe('local records', () => {
 describe('record ↔ row conversion', () => {
   it('round-trips every table', () => {
     const s = shop('Round', { items: [{ name: 'Rope' } as never], notes: 'n', campaignId: crypto.randomUUID() })
-    expect(fromRow('shops', toRow('shops', s))).toEqual(s)
+    expect(fromRow('shops', toRow('shops', s))).toEqual({ ...s, dataVersion: 1 })
     const row = toRow('shops', s)
-    expect(row.data).toMatchObject({ notes: 'n', priceMod: 100 })
+    expect(row.data).toMatchObject({ notes: 'n', priceMod: 100, v: 1 })
     // Postgres timestamp format comes back normalised
     expect(fromRow('shops', { ...row, updated_at: '2026-12-01T10:00:00+00:00' }).updatedAt).toBe(s.updatedAt)
   })

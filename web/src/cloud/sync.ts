@@ -19,6 +19,7 @@ import {
   type TableName,
 } from '../storage/db.ts'
 import { SchemaMissingError, fromRow, toRow, type Remote, type Row } from './remote.ts'
+import { REQUIRED_SCHEMA_VERSION } from '../storage/versions.ts'
 
 export type SyncState =
   | { kind: 'idle'; lastSynced: string | null; pending: number }
@@ -35,6 +36,7 @@ export class SyncEngine {
   private again = false
   private timer: ReturnType<typeof setTimeout> | null = null
   private stopped = false
+  private schemaOk = false
 
   constructor(private remote: Remote) {}
 
@@ -90,6 +92,7 @@ export class SyncEngine {
     const { lastSynced } = this.state
     this.set({ kind: 'syncing', lastSynced, pending: this.state.pending })
     try {
+      await this.checkSchema()
       await this.pullAll()
       await this.pushAll()
       if (this.stopped) return
@@ -101,6 +104,19 @@ export class SyncEngine {
       else if (isNetworkError(e)) this.set({ kind: 'offline', lastSynced, pending })
       else this.set({ kind: 'error', lastSynced, pending, message: e instanceof Error ? e.message : String(e) })
     }
+  }
+
+  /** Refuse to sync against a cloud database that is missing migrations this build needs. */
+  private async checkSchema(): Promise<void> {
+    if (this.schemaOk) return
+    const have = await this.remote.schemaVersion()
+    if (have < REQUIRED_SCHEMA_VERSION) {
+      throw new SchemaMissingError(
+        `The cloud database is out of date (schema ${have}, this version of Shopwright needs ${REQUIRED_SCHEMA_VERSION}). ` +
+          'Run the newest files in supabase/migrations. Your changes are kept on this device until then.',
+      )
+    }
+    this.schemaOk = true
   }
 
   private async pullAll(): Promise<void> {

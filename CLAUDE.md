@@ -257,6 +257,17 @@ add a scheduled keep-alive or move to a paid plan.
   `WORKERS_CI_COMMIT_SHA`, else "local") via vite `define`; declared in `src/globals.d.ts`.
 - Testing in a real browser: playwright-core + the installed Edge (`channel: 'msedge'`),
   installed in the scratchpad, not the project.
+- Versioning (`storage/versions.ts`, Dec 2026, user-requested): every stored document has a
+  version — `shops.data.v` (SHOP_DATA_VERSION), `settings.data.v`, kv `draft.v`, kv
+  `catalog:info.v`; IndexedDB `DB_VERSION` with gated `if (oldVersion < N)` steps; cloud
+  `public.schema_version()` (migration `20261204000000_schema_version.sql`, = 4) checked by
+  SyncEngine against REQUIRED_SCHEMA_VERSION before syncing (too low → "Sync problem", edits wait
+  in the outbox). Upgrades are lazy (`upgrade(kind, raw)` on read). Unknown shop fields ride in
+  `ShopRecord.extra` and are written back; too-new contents can't be overwritten (`putLocal`
+  throws OutdatedAppError) but metadata patches (name/folder/Trash/purge) are allowed. Update
+  banner (`onUpdateNotice`): 'available' when a new service worker takes over (main.tsx, plus an
+  hourly `reg.update()`), 'outdated' on too-new data or IndexedDB VersionError.
+  **Deploy order: run a migration before pushing code that needs it; keep migrations additive.**
 - Git Bash quirk: vitest sometimes fails with "Cannot read properties of undefined (reading
   'config')" / "no tests" from Bash. Run it from PowerShell instead — the code is fine.
 

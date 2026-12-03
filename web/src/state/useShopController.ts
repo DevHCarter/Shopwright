@@ -194,8 +194,9 @@ export function useShopController(db: ItemDb | null, prefs: Prefs, ctx: ShopCont
       updatedAt: ts,
       deletedAt: null,
     }
-    await putLocal('shops', record)
+    // Name an unnamed shop before the write, so a name typed while it runs isn't replaced.
     if (!state.name.trim()) dispatch({ type: 'setName', name: record.name })
+    await putLocal('shops', record)
     dispatch({ type: 'markSaved', shopId: record.id, savedAt: ts })
     setStatus(`✔ Saved '${record.name}' to ${folderName}. Changes now save automatically.`)
     return record

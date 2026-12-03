@@ -2,10 +2,13 @@
 // can stand in for Supabase.
 //
 // Supabase rows use snake_case columns; the app's records use camelCase. Shops keep their
-// contents (settings, items, …) in one JSON column, `data`.
+// contents (settings, items, …) in one JSON column, `data`, stamped with its version `v`
+// (storage/versions.ts). Older contents are upgraded on read; keys this build doesn't know
+// are carried in `extra` and written back untouched.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { TRANSACTION_ACTIONS, type TableName, type TableRecords } from '../storage/db.ts'
+import { REQUIRED_SCHEMA_VERSION, SHOP_DATA_VERSION, upgrade } from '../storage/versions.ts'
 
 export type Row = Record<string, unknown> & { id: string; synced_at?: string }
 
@@ -14,6 +17,8 @@ export interface Remote {
   pull(table: TableName, since: string | null): Promise<Row[]>
   /** Insert or update rows. The server keeps its own copy if it is newer. */
   push(table: TableName, rows: Row[]): Promise<void>
+  /** The cloud schema version (public.schema_version(); 0 if that function doesn't exist). */
+  schemaVersion(): Promise<number>
 }
 
 /** Thrown when the cloud database is reachable but not set up (migration not run). */
@@ -57,7 +62,15 @@ export function toRow<T extends TableName>(table: T, rec: TableRecords[T]): Row 
         campaign_id: r.campaignId,
         town_id: r.townId,
         name: r.name,
-        data: { settings: r.settings, priceMod: r.priceMod, items: r.items, notes: r.notes, shopkeeper: r.shopkeeper },
+        data: {
+          ...r.extra,
+          settings: r.settings,
+          priceMod: r.priceMod,
+          items: r.items,
+          notes: r.notes,
+          shopkeeper: r.shopkeeper,
+          v: r.dataVersion ?? SHOP_DATA_VERSION,
+        },
       }
     }
     case 'transactions': {
@@ -92,17 +105,20 @@ export function fromRow<T extends TableName>(table: T, row: Row): TableRecords[T
       case 'towns':
         return { ...b, campaignId: idOrNull(row.campaign_id), name: str(row.name), citySize: str(row.city_size) }
       case 'shops': {
-        const d = (row.data ?? {}) as Record<string, unknown>
+        const { doc, from, tooNew } = upgrade('shop', row.data)
+        const { settings, priceMod, items, notes, shopkeeper, v: _v, ...extra } = doc
         return {
           ...b,
           campaignId: idOrNull(row.campaign_id),
           townId: idOrNull(row.town_id),
           name: str(row.name),
-          settings: d.settings,
-          priceMod: typeof d.priceMod === 'number' ? d.priceMod : 100,
-          items: Array.isArray(d.items) ? d.items : [],
-          notes: str(d.notes),
-          shopkeeper: d.shopkeeper ?? null,
+          settings,
+          priceMod: typeof priceMod === 'number' ? priceMod : 100,
+          items: Array.isArray(items) ? items : [],
+          notes: str(notes),
+          shopkeeper: shopkeeper ?? null,
+          dataVersion: tooNew ? from : SHOP_DATA_VERSION,
+          ...(Object.keys(extra).length ? { extra } : {}),
         }
       }
       case 'transactions':
@@ -119,7 +135,8 @@ export function fromRow<T extends TableName>(table: T, row: Row): TableRecords[T
           action: (TRANSACTION_ACTIONS as string[]).includes(String(row.action)) ? row.action : 'other',
         }
       case 'settings':
-        return { ...b, data: (row.data ?? {}) as Record<string, unknown> }
+        // Too-new settings keep their `v`, so this build won't overwrite them (db.putLocal).
+        return { ...b, data: upgrade('settings', row.data).doc }
     }
   })()
   return out as TableRecords[T]
@@ -153,6 +170,14 @@ export class SupabaseRemote implements Remote {
       if (error) throw toError(error)
     }
   }
+
+  async schemaVersion(): Promise<number> {
+    const { data, error } = await this.client.rpc('schema_version')
+    // PGRST202 = function not found: a database set up before schema versions existed.
+    if (error?.code === 'PGRST202') return 0
+    if (error) throw toError(error)
+    return typeof data === 'number' ? data : Number(data ?? 0)
+  }
 }
 
 function toError(e: { code?: string; message: string }): Error {
@@ -171,6 +196,8 @@ export class FakeRemote implements Remote {
   private clock = 0
   /** Set to make every call fail as if offline. */
   offline = false
+  /** What schemaVersion() reports; lower it in tests to simulate a missing migration. */
+  schema = REQUIRED_SCHEMA_VERSION
 
   constructor(private persistKey?: string) {
     if (persistKey && typeof localStorage !== 'undefined') {
@@ -215,5 +242,10 @@ export class FakeRemote implements Remote {
       m.set(row.id, { ...structuredClone(row), created_at: old?.created_at ?? row.created_at, synced_at: new Date(this.clock).toISOString() })
     }
     this.save()
+  }
+
+  async schemaVersion(): Promise<number> {
+    this.check()
+    return this.schema
   }
 }
