@@ -37,11 +37,6 @@ export interface ShopState {
   savedAt: string | null
 }
 
-/** Everything that gets saved, as a string — equal fingerprints mean nothing changed. */
-export function fingerprint(s: ShopState): string {
-  return stableStringify([s.name, s.settings, s.priceMod, s.items, s.notes, s.shopkeeper, s.campaignId, s.townId])
-}
-
 /** JSON with object keys sorted, so the same data always gives the same string
  * (the cloud database stores JSON with its own key order). */
 export function stableStringify(v: unknown): string {
@@ -135,12 +130,6 @@ export function freshShopState(prefs: Prefs): ShopState {
     },
     priceMod: prefs.defaultPriceMod,
   }
-}
-
-/** Is there anything here worth keeping (asked about before it's replaced)? */
-export function isMeaningful(s: ShopState): boolean {
-  const sk = s.shopkeeper
-  return s.items.length > 0 || !!(sk && (sk.name || sk.race || sk.personality || sk.appearance))
 }
 
 // ── Rarity sliders ──────────────────────────────────────────────────────────

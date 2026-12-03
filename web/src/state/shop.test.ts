@@ -5,9 +5,7 @@ import {
   filterItems,
   mergeContent,
   shopContent,
-  fingerprint,
   initialShopState,
-  isMeaningful,
   sanitizeState,
   setSliderValue,
   shopReducer,
@@ -66,11 +64,11 @@ describe('shopReducer', () => {
     expect([fresh.savedShopId, fresh.savedAt, fresh.campaignId]).toEqual([null, null, 'c1'])
     expect(shopReducer(saved, { type: 'markUnsaved' }).savedShopId).toBeNull()
   })
-  it('fingerprint ignores object key order (cloud JSON comes back reordered)', () => {
+  it('changedFields ignores object key order (cloud JSON comes back reordered)', () => {
     const a = { ...s0, settings: { ...s0.settings } }
     const reordered = { ...s0, settings: Object.fromEntries(Object.entries(s0.settings).reverse()) as typeof s0.settings }
-    expect(fingerprint(reordered)).toBe(fingerprint(a))
-    expect(fingerprint({ ...a, name: 'Other' })).not.toBe(fingerprint(a))
+    expect(changedFields(shopContent(reordered), shopContent(a))).toEqual([])
+    expect(changedFields(shopContent({ ...a, name: 'Other' }), shopContent(a))).toEqual(['name'])
   })
 })
 
@@ -94,10 +92,6 @@ describe('sorting and filtering', () => {
 })
 
 describe('working shop copy', () => {
-  it('an empty shop is not worth asking about', () => {
-    expect(isMeaningful(initialShopState())).toBe(false)
-    expect(isMeaningful({ ...initialShopState(), items: [shopItem('A')] })).toBe(true)
-  })
   it('sanitizeState repairs junk and old shapes field by field', () => {
     const s = sanitizeState({ name: 'X', settings: { shopType: 'Nope', citySize: 'City', rarityWeights: { rare: 500, common: 10 } }, priceMod: 999 })
     expect(s.name).toBe('X')

@@ -65,21 +65,6 @@ export const RARITY_ORDER: Record<string, number> = {
   'unknown (magic)': 9,
 }
 
-/** DMG price ranges by rarity, in gp. */
-export const RARITY_PRICE_RANGES: Record<string, readonly [number, number]> = {
-  mundane: [1, 50],
-  none: [1, 50],
-  common: [50, 100],
-  uncommon: [101, 500],
-  rare: [501, 5000],
-  'very rare': [5001, 50000],
-  legendary: [50001, 500000],
-  artifact: [100000, 1000000],
-  varies: [10, 500],
-  unknown: [10, 100],
-  'unknown (magic)': [50, 500],
-}
-
 /** Ranges for the random "DMG Price Range" column. Only these rarities get one. */
 export const MARKET_PRICE_RANGES: Record<string, readonly [number, number]> = {
   common: [50, 100],

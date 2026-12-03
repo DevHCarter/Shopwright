@@ -646,11 +646,7 @@ button.chip:hover { border-color: var(--accent-ink); }
   margin: 4px 0;
 }
 
-/* ── Placeholder tabs ───────────────────────────────────────────────────── */
-.placeholder { padding: 14px; }
-.placeholder__box { max-width: 480px; }
-
-/* ── Phase 4: account, campaign picker, saves list ───────────────────────── */
+/* ── Small shared helpers ───────────────────────────────────────────────── */
 .topbar__campaign { width: 170px; }
 .row-gap {
   display: flex;
@@ -658,8 +654,7 @@ button.chip:hover { border-color: var(--accent-ink); }
   flex-wrap: wrap;
 }
 
-
-/* ── Phase 5: tabs ───────────────────────────────────────────────────────── */
+/* ── Other tabs and dialogs ─────────────────────────────────────────────── */
 /* Scrolling single-column page (Shopkeeper, Shop Info, signed-out notices) */
 .page {
   flex: 1 1 auto;
