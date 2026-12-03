@@ -11,7 +11,7 @@
 
 ## Folder layout
 
-```
+```text
 docs/                       user guide and these notes
 scripts/build_items.py      Items.csv → web/public/data/*.json (local dev only, never committed)
 supabase/migrations/        database schema, run in order in the Supabase SQL editor
